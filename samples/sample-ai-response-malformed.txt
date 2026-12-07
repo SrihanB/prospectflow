@@ -1,0 +1,10 @@
+```json
+{
+  "batch_id": "B-DEMO",
+  "results": [
+    {
+      "prospect_id": "P-0003",
+      "company_summary": "BrightLoop Analytics is a seed-stage SaaS company",
+      "qualification_score": 82,
+      "confidence": "medium"
+

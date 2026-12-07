@@ -1,0 +1,17 @@
+{
+  "name": "prospectflow",
+  "version": "1.0.0",
+  "description": "AI-assisted startup prospecting & outreach automation on Google Sheets + Apps Script (zero paid services).",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node test/run-tests.js",
+    "test:verbose": "node test/run-tests.js --verbose",
+    "samples": "node scripts/generate-samples.js",
+    "push": "clasp push",
+    "open": "clasp open"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

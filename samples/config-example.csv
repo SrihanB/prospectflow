@@ -1,0 +1,47 @@
+Section,Setting,Value,Description
+Safety,DRY_RUN,TRUE,TRUE = drafts are only previewed and logged. Set to FALSE to create real Gmail drafts (you will still be asked to confirm). Emails are NEVER sent automatically.
+Safety,ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC,FALSE,Live drafts are refused for rows whose Data Origin is Synthetic unless this is TRUE (useful only for recording a demo; reserved .example addresses cannot receive mail).
+Safety,DRAFT_BATCH_LIMIT,25,Maximum Gmail drafts created per run. Keeps runs well inside Apps Script time and Gmail quotas.
+Safety,MAX_RUNTIME_SECONDS,270,Long runs stop cleanly after this many seconds (Apps Script hard limit is 360). Re-run to continue; work is never duplicated.
+Sender,SENDER_NAME,Alex Rivera,Your name as it should appear in emails.
+Sender,SENDER_TITLE,Partner,Your title.
+Sender,ORG_NAME,Northline Studio,Your organization (fictional default for the public demo).
+Sender,ORG_DESCRIPTION,a small consulting team that helps early-stage startups with marketing and web development,One phrase describing what you do. Used as {{org_description}}.
+Sender,SERVICES,"Web Development, Marketing Strategy, Content Marketing, Conversion Optimization",Consulting services you offer. The AI may only recommend services from this list.
+Sender,DEFAULT_SERVICE,Marketing Strategy,Used when no service rule matches.
+Sender,CALL_TO_ACTION,Would a 20-minute call next week be useful?,Used as {{cta}}.
+Sender,TONE,"plain-spoken, specific, warm but not salesy",Tone guidance passed to the AI prompt.
+Sender,SIGNATURE,"Alex Rivera
+Partner, Northline Studio",Used as {{signature}}. Line breaks are kept.
+Sender,GREETING_FALLBACK,there,"Used for {{first_name}} when the contact name is unknown (""Hi there"")."
+ICP,TARGET_LOCATIONS,"New York, Boston, Austin, San Francisco, Toronto, Remote",A prospect matches if its HQ location contains any of these.
+ICP,TARGET_INDUSTRIES,"SaaS, Software, Fintech, E-commerce, Consumer, Health Tech, EdTech, Marketplace",Industries you want to work with.
+ICP,EXCLUDED_INDUSTRIES,"Government, Defense, Tobacco, Gambling, Marketing Agency, Consulting",Hard exclusion: any match disqualifies the prospect.
+ICP,MIN_EMPLOYEES,5,Smallest company size you target.
+ICP,MAX_EMPLOYEES,200,Largest company size you target.
+ICP,EXCLUDE_ABOVE_EMPLOYEES,1000,Hard exclusion above this size. Leave blank to disable.
+ICP,TARGET_FUNDING_STAGES,"Pre-Seed, Seed, Series A",Funding stages that score points.
+ICP,TARGET_TITLES,"Founder, Co-Founder, CEO, COO, CMO, CTO, Head of Marketing, Head of Growth, VP Marketing, VP Growth",Decision-maker title keywords.
+ICP,EXCLUSION_KEYWORDS,"agency, acquired, stealth, defunct",Hard exclusion if found in company name or description.
+ICP,EXCLUDED_EMAIL_DOMAINS,,"Never contact these domains (existing clients, competitors, do-not-contact list)."
+ICP,PERSONAL_EMAIL_DOMAINS,"gmail.com, yahoo.com, hotmail.com, outlook.com, icloud.com, aol.com, proton.me, protonmail.com",Flagged for review: outreach should go to business addresses.
+ICP,ALLOW_MULTIPLE_CONTACTS_PER_COMPANY,FALSE,FALSE = a second contact at a company already in the pipeline is held for review.
+Scoring,WEIGHT_LOCATION,20,Points for a location match.
+Scoring,WEIGHT_SIZE,20,Points for employee count in range.
+Scoring,WEIGHT_INDUSTRY,25,Points for a target industry.
+Scoring,WEIGHT_FUNDING,15,Points for a target funding stage.
+Scoring,WEIGHT_TITLE,20,Points for a decision-maker title.
+Scoring,QUALIFY_THRESHOLD,65,"Score (0-100, normalized) at or above which a clean record is Qualified."
+Scoring,REVIEW_THRESHOLD,40,Scores between this and QUALIFY_THRESHOLD go to Needs Review; below are Disqualified.
+Scoring,SERVICE_RULES,E-commerce => Conversion Optimization; Consumer => Content Marketing; Marketplace => Conversion Optimization; Fintech => Web Development; Health Tech => Web Development; SaaS => Marketing Strategy,Industry keyword => suggested service. First match wins.
+AI,AI_BATCH_SIZE,10,Prospects per AI prompt. 5-15 keeps responses complete and easy to verify.
+AI,AI_MIN_CONFIDENCE,medium,low | medium | high. Results below this are flagged and (in auto mode) the template is used instead.
+AI,AI_EXTRA_INSTRUCTIONS,,Optional extra guidance appended to the prompt.
+Outreach,OUTREACH_MODE,auto,"auto (AI copy when reliable, else template) | template | ai"
+Outreach,EMAIL_MAX_WORDS,150,Emails longer than this are flagged.
+Outreach,BANNED_PHRASES,"I hope this email finds you well, I hope this finds you well, revolutionize, game-changer, game changer, synergy, cutting-edge, best-in-class, leverage our, touch base, circle back, just checking in, unlock your potential, in today's fast-paced","Phrases that make outreach sound generic or AI-written. Flagged, not auto-removed."
+Outreach,FOLLOW_UP_INTERVAL_DAYS,"4, 7","Days to wait after each sent email before a follow-up is due. ""4, 7"" = two follow-ups."
+Data,DEFAULT_SOURCE,Apollo export (manual),Source value when the import has no Source column.
+Data,DEFAULT_DATA_ORIGIN,Real,Real | Synthetic. Used when the import has no Data Origin column.
+Data,PROSPECT_SOURCE,sheet_paste,Prospect source adapter. v1 ships sheet_paste; apollo_api is a documented extension point.
+Data,ENRICHMENT_PROVIDER,manual_copy_paste,AI enrichment adapter. v1 ships manual_copy_paste; llm_api is a documented extension point.

@@ -1,0 +1,195 @@
+/**
+ * StatusMachine.gs
+ * Explicit finite-state machine for the prospect pipeline.
+ *
+ * Every status change - from code, a menu action or the Status dropdown (via the onEdit
+ * guard) - goes through StatusMachine.apply(), which:
+ *   1. checks the transition is allowed from the current status,
+ *   2. checks who may make it ('system' = only automation, 'any' = user or automation),
+ *   3. checks preconditions (e.g. can't approve without a valid email and outreach copy),
+ *   4. applies side effects (timestamps, send counters, follow-up dates).
+ *
+ * Keeping this in one table makes the rules reviewable at a glance and impossible to
+ * bypass accidentally.
+ */
+
+const TRANSITIONS = Object.freeze({
+  'Imported': { 'Qualified': 'system', 'Needs Review': 'any', 'Disqualified': 'any', 'Error': 'system' },
+  'Needs Review': { 'Qualified': 'any', 'Disqualified': 'any', 'Error': 'system' },
+  'Qualified': { 'Awaiting AI Enrichment': 'system', 'Approved': 'any', 'Disqualified': 'any', 'Needs Review': 'any' },
+  'Disqualified': { 'Needs Review': 'any' },
+  'Awaiting AI Enrichment': { 'Enriched': 'system', 'Qualified': 'any', 'Error': 'system' },
+  'Enriched': { 'Approved': 'any', 'Disqualified': 'any', 'Needs Review': 'any', 'Awaiting AI Enrichment': 'system' },
+  'Approved': { 'Draft Created': 'system', 'Qualified': 'any', 'Enriched': 'any', 'Disqualified': 'any', 'Closed': 'any', 'Error': 'system' },
+  'Draft Created': { 'Sent': 'any', 'Approved': 'any', 'Follow-Up Due': 'any', 'Closed': 'any', 'Error': 'system' },
+  'Sent': { 'Follow-Up Due': 'system', 'Replied': 'any', 'Converted': 'any', 'Closed': 'any' },
+  'Follow-Up Due': { 'Draft Created': 'system', 'Sent': 'any', 'Replied': 'any', 'Converted': 'any', 'Closed': 'any' },
+  'Replied': { 'Converted': 'any', 'Closed': 'any' },
+  'Converted': { 'Closed': 'any' },
+  'Closed': {},
+  'Error': { 'Imported': 'any', 'Needs Review': 'any' },
+});
+
+/** Statuses that automation must never pick up again. */
+const PROTECTED_STATUSES = Object.freeze(['Disqualified', 'Sent', 'Replied', 'Converted', 'Closed']);
+
+const StatusMachine = {
+  /** Allowed target statuses from a given status for an actor ('manual' | 'system'). */
+  allowedTargets: function (from, actor) {
+    const row = TRANSITIONS[from] || {};
+    return Object.keys(row).filter(function (to) { return actor === 'system' || row[to] === 'any'; });
+  },
+
+  /**
+   * @return {{ok: boolean, reason: string, noop: boolean}}
+   */
+  check: function (record, to, actor) {
+    const from = Util.str(record.status) || STATUS.IMPORTED;
+    if (from === to) return { ok: true, noop: true, reason: '' };
+    if (!TRANSITIONS[from]) return { ok: false, reason: 'Unknown current status "' + from + '".' };
+    if (!TRANSITIONS[to]) return { ok: false, reason: 'Unknown status "' + to + '".' };
+    const who = TRANSITIONS[from][to];
+    if (!who) {
+      const allowed = StatusMachine.allowedTargets(from, 'manual');
+      return { ok: false, reason: 'Cannot move from "' + from + '" to "' + to + '". ' +
+        (allowed.length ? 'Allowed: ' + allowed.join(', ') + '.' : '"' + from + '" is a final status.') };
+    }
+    if (who === 'system' && actor !== 'system') {
+      return { ok: false, reason: '"' + to + '" is set automatically by ProspectFlow (' + StatusMachine.systemHint_(to) + ').' };
+    }
+    const pre = StatusMachine.preconditionFailure_(record, from, to);
+    if (pre) return { ok: false, reason: pre };
+    return { ok: true, noop: false, reason: '' };
+  },
+
+  systemHint_: function (to) {
+    switch (to) {
+      case STATUS.QUALIFIED: return 'use Run Lead Qualification, or move Needs Review -> Qualified';
+      case STATUS.AWAITING_AI: return 'use Generate AI Batch Prompt';
+      case STATUS.ENRICHED: return 'use Import AI Results';
+      case STATUS.DRAFT_CREATED: return 'use Create Gmail Drafts';
+      case STATUS.FOLLOW_UP_DUE: return 'use Refresh Follow-Ups';
+      default: return 'by automation';
+    }
+  },
+
+  /** Returns a reason string when a precondition fails, otherwise ''. */
+  preconditionFailure_: function (r, from, to) {
+    if (to === STATUS.APPROVED) {
+      if (from === STATUS.DRAFT_CREATED && Number(r.touchCount || 0) > 0) {
+        return 'This prospect has already been emailed; use Follow-Up Due instead.';
+      }
+      if (!Util.isValidEmail(r.contactEmail)) return 'Cannot approve: contact email is missing or invalid.';
+      if (Issues.hasAny(r.dataIssues, ['EXCLUDED_EMAIL_DOMAIN'])) return 'Cannot approve: the email domain is on the excluded list.';
+      if (Util.isBlank(r.emailSubject) || Util.isBlank(r.emailBody)) {
+        return 'Cannot approve: generate outreach first (ProspectFlow > 5. Generate Outreach).';
+      }
+      if (Issues.hasAny(r.outreachIssues, BLOCKING_OUTREACH_ISSUES)) {
+        return 'Cannot approve: fix the outreach issues first (' + Issues.codes(r.outreachIssues).join(', ') + ').';
+      }
+    }
+    if (to === STATUS.ENRICHED && from === STATUS.APPROVED && Util.isBlank(r.enrichedAt)) {
+      return 'This prospect was never AI-enriched; move it back to Qualified instead.';
+    }
+    if (to === STATUS.FOLLOW_UP_DUE && from === STATUS.DRAFT_CREATED && !(Number(r.touchCount || 0) > 0)) {
+      return 'No email has been sent yet; move it back to Approved instead.';
+    }
+    if (to === STATUS.DRAFT_CREATED && Util.isBlank(r.draftId)) {
+      return 'A Gmail draft ID is required.';
+    }
+    return '';
+  },
+
+  /**
+   * Validates and applies a transition to a plain record object (mutates it).
+   * @param {Object} record pipeline record
+   * @param {string} to target status
+   * @param {string} actor 'manual' | 'system'
+   * @param {Object} ctx {now: Date, followUpIntervals: number[]}
+   * @return {{ok: boolean, reason: string, noop: boolean}}
+   */
+  apply: function (record, to, actor, ctx) {
+    const res = StatusMachine.check(record, to, actor);
+    if (!res.ok || res.noop) return res;
+    const from = Util.str(record.status) || STATUS.IMPORTED;
+    const now = (ctx && ctx.now) || Clock.now();
+    const intervals = (ctx && ctx.followUpIntervals) || [];
+
+    switch (to) {
+      case STATUS.QUALIFIED:
+        if (Util.isBlank(record.qualifiedAt)) record.qualifiedAt = now;
+        if (from === STATUS.AWAITING_AI) { record.aiBatchId = ''; record.aiRequestedAt = ''; }
+        break;
+      case STATUS.AWAITING_AI:
+        record.aiRequestedAt = now;
+        break;
+      case STATUS.ENRICHED:
+        if (Util.isBlank(record.enrichedAt)) record.enrichedAt = now;
+        break;
+      case STATUS.APPROVED:
+        record.approvedAt = now;
+        if (from === STATUS.DRAFT_CREATED) StatusMachine.clearDraft_(record);
+        break;
+      case STATUS.DRAFT_CREATED:
+        record.draftCreatedAt = now;
+        break;
+      case STATUS.FOLLOW_UP_DUE:
+        if (from === STATUS.DRAFT_CREATED) StatusMachine.clearDraft_(record);
+        break;
+      case STATUS.SENT: {
+        const touches = Number(record.touchCount || 0) + 1;
+        record.touchCount = touches;
+        if (Util.isBlank(record.firstSentAt)) record.firstSentAt = now;
+        record.lastSentAt = now;
+        record.nextFollowUpAt = StatusMachine.nextFollowUpDate(touches, now, intervals) || '';
+        break;
+      }
+      case STATUS.REPLIED:
+        record.repliedAt = now;
+        record.nextFollowUpAt = '';
+        break;
+      case STATUS.CONVERTED:
+        record.convertedAt = now;
+        record.nextFollowUpAt = '';
+        break;
+      case STATUS.CLOSED:
+        record.closedAt = now;
+        record.nextFollowUpAt = '';
+        break;
+      case STATUS.DISQUALIFIED:
+        record.nextFollowUpAt = '';
+        break;
+      default:
+        break;
+    }
+    record.status = to;
+    record.updatedAt = now;
+    return res;
+  },
+
+  /** Clears draft bookkeeping when a draft was discarded so a new one can be created. */
+  clearDraft_: function (record) {
+    record.draftId = '';
+    record.draftMessageId = '';
+    record.draftStage = '';
+    record.draftCreatedAt = '';
+  },
+
+  /**
+   * After the n-th email is sent, the next follow-up is due intervals[n-1] days later.
+   * Returns null when the sequence is complete.
+   */
+  nextFollowUpDate: function (touchCount, sentAt, intervals) {
+    const idx = touchCount - 1;
+    if (!intervals || idx < 0 || idx >= intervals.length) return null;
+    return Util.addDays(sentAt, intervals[idx]);
+  },
+
+  /** Draft stage required for the next email: 'initial', 'follow_up_1', ... */
+  nextDraftStage: function (record) {
+    const touches = Number(record.touchCount || 0);
+    return touches === 0 ? DRAFT_STAGE.INITIAL : DRAFT_STAGE.FOLLOW_UP_PREFIX + touches;
+  },
+
+  isProtected: function (status) { return PROTECTED_STATUSES.indexOf(status) !== -1; },
+};

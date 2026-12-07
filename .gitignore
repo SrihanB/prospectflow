@@ -1,0 +1,18 @@
+# clasp (contains your script ID; keep it local)
+.clasp.json
+.clasprc.json
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Real data must never be committed
+data/
+*.private.*
+exports/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

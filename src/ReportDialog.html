@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    :root { --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --accent:#1d4ed8; --warn-bg:#fef3c7; --warn:#92400e; }
+    * { box-sizing: border-box; }
+    body { font-family: "Google Sans", Roboto, Arial, sans-serif; color: var(--ink); margin: 0; padding: 16px 20px 24px; font-size: 13px; }
+    h2 { font-size: 14px; margin: 22px 0 8px; }
+    .intro { font-size: 13px; line-height: 1.5; }
+    .notice { background: var(--warn-bg); color: var(--warn); padding: 8px 12px; border-radius: 6px; margin-top: 10px; font-weight: 600; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+    th { background: #f3f4f6; font-weight: 600; position: sticky; top: 0; }
+    td.pass { color: #065f46; font-weight: 600; } td.fail { color: #b91c1c; font-weight: 600; }
+    .email { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+    .email h3 { margin: 0 0 6px; font-size: 13px; }
+    .meta { color: var(--muted); margin: 2px 0; }
+    .subject { font-weight: 600; margin: 8px 0 4px; }
+    pre { white-space: pre-wrap; font-family: inherit; background: #f9fafb; border-radius: 6px; padding: 10px; margin: 6px 0; line-height: 1.45; }
+    .issues { color: #92400e; margin-top: 4px; }
+    .facts { color: var(--muted); font-size: 12px; margin-top: 6px; white-space: pre-wrap; }
+    .actions { margin-top: 18px; text-align: right; }
+    button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <div class="actions"><button onclick="google.script.host.close()">Close</button></div>
+  <script>
+    var DATA = __PAYLOAD__;
+    function esc(s) {
+      return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function render() {
+      var h = '';
+      if (DATA.intro) h += '<div class="intro">' + esc(DATA.intro) + '</div>';
+      if (DATA.notice) h += '<div class="notice">' + esc(DATA.notice) + '</div>';
+      (DATA.sections || []).forEach(function (s) {
+        h += '<h2>' + esc(s.heading) + '</h2>';
+        if (s.text) h += '<pre>' + esc(s.text) + '</pre>';
+        if (s.columns) {
+          h += '<table><tr>' + s.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>';
+          (s.rows || []).forEach(function (r) {
+            h += '<tr>' + r.map(function (v) {
+              var cls = v === 'PASS' ? ' class="pass"' : (v === 'FAIL' ? ' class="fail"' : '');
+              return '<td' + cls + '>' + esc(v) + '</td>';
+            }).join('') + '</tr>';
+          });
+          h += '</table>';
+        }
+        if (s.emails) {
+          if (!s.emails.length) h += '<div class="meta">Nothing to show.</div>';
+          s.emails.forEach(function (e) {
+            h += '<div class="email"><h3>' + esc(e.heading) + '</h3>' +
+              '<div class="meta">To: ' + esc(e.to) + '</div>' +
+              (e.note ? '<div class="meta">' + esc(e.note) + '</div>' : '') +
+              '<div class="subject">Subject: ' + esc(e.subject) + '</div>' +
+              '<pre>' + esc(e.body) + '</pre>' +
+              (e.issues ? '<div class="issues">Review: ' + esc(e.issues) + '</div>' : '') +
+              (e.flags ? '<div class="issues">AI flags: ' + esc(e.flags) + '</div>' : '') +
+              (e.facts ? '<div class="facts"><b>Verified facts (from your data):</b>\n' + esc(e.facts) + '</div>' : '') +
+              (e.inferred ? '<div class="facts"><b>AI inferences (not verified):</b>\n' + esc(e.inferred) + '</div>' : '') +
+              '</div>';
+          });
+        }
+      });
+      document.getElementById('root').innerHTML = h;
+    }
+    render();
+  </script>
+</body>
+</html>

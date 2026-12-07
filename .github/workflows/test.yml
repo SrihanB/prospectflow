@@ -1,0 +1,20 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run unit + integration tests (no dependencies to install)
+        run: npm test
+      - name: Check sample files are up to date with the code
+        run: |
+          npm run samples
+          git diff --exit-code -- samples/ || (echo "samples/ is out of date: run 'npm run samples' and commit" && exit 1)

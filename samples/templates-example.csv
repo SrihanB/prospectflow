@@ -1,0 +1,31 @@
+Template ID,Stage,Service (blank = any),Active,Subject,Body,Notes
+T-INITIAL,initial,,true,An idea for {{company_name}},"Hi {{first_name}},
+
+I came across {{company_name}} while looking at {{industry|early-stage}} companies{{location_phrase}}. {{personalization_line}}
+
+We're {{org_description}}. With teams at your stage, we usually start with {{service_lower}}: a short review of what is working today and two or three specific changes worth testing.
+
+{{cta}}
+
+{{signature}}",Default first-touch template. Works without AI.
+T-INITIAL-CRO,initial,Conversion Optimization,true,Product pages at {{company_name}},"Hi {{first_name}},
+
+I came across {{company_name}}{{location_phrase}}. {{personalization_line}}
+
+We're {{org_description}}. For online stores, we usually begin by reviewing product pages and checkout for friction, then run a few small, measurable tests.
+
+{{cta}}
+
+{{signature}}",Used when the suggested/recommended service is Conversion Optimization.
+T-FOLLOW-1,follow_up_1,,true,Re: {{original_subject}},"Hi {{first_name}},
+
+Following up on my note about {{service_lower}} for {{company_name}}. If it is not a priority right now, that is completely fine - just let me know and I will not keep emailing.
+
+{{cta}}
+
+{{signature}}",First follow-up.
+T-FOLLOW-2,follow_up_2,,true,Re: {{original_subject}},"Hi {{first_name}},
+
+I will close the loop here so I am not cluttering your inbox. If {{service_lower}} becomes a priority for {{company_name}} later, I would be glad to help.
+
+{{signature}}",Final follow-up.

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: "Google Sans", Roboto, Arial, sans-serif; color: #1f2937; margin: 0; padding: 16px 20px; font-size: 13px; }
+    ol { padding-left: 18px; line-height: 1.6; margin: 0 0 10px; }
+    textarea { width: 100%; height: 400px; font-family: "Roboto Mono", monospace; font-size: 11.5px; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px; }
+    .bar { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+    button { border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 13px; }
+    .primary { background: #1d4ed8; color: #fff; } .secondary { background: #e5e7eb; color: #1f2937; }
+    #status { color: #065f46; margin-left: 8px; }
+    .muted { color: #6b7280; }
+  </style>
+</head>
+<body>
+  <ol>
+    <li>Click <b>Copy prompt</b> and paste it into Claude or ChatGPT (a new chat works best).</li>
+    <li>When the reply is complete, copy the JSON it returns.</li>
+    <li>Click <b>Next: import results</b> (or use ProspectFlow &gt; 4. Import AI Results later).</li>
+  </ol>
+  <div class="muted" id="meta"></div>
+  <textarea id="prompt" readonly></textarea>
+  <div class="bar">
+    <button class="primary" onclick="copyPrompt()">Copy prompt</button>
+    <button class="secondary" onclick="google.script.run.openAiImportDialog()">Next: import results</button>
+    <button class="secondary" onclick="google.script.host.close()">Close</button>
+    <span id="status"></span>
+  </div>
+  <script>
+    var DATA = __PAYLOAD__;
+    document.getElementById('prompt').value = DATA.prompt || '';
+    document.getElementById('meta').textContent = 'Batch ' + DATA.batchId + ' - ' + DATA.count + ' prospects - ' +
+      (DATA.prompt || '').length.toLocaleString() + ' characters. Contact names and email addresses are not included.';
+    function copyPrompt() {
+      var ta = document.getElementById('prompt');
+      var done = function () { document.getElementById('status').textContent = 'Copied to clipboard.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(done, function () { ta.select(); document.execCommand('copy'); done(); });
+      } else { ta.select(); document.execCommand('copy'); done(); }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: "Google Sans", Roboto, Arial, sans-serif; color: #1f2937; margin: 0; padding: 16px 20px; font-size: 13px; }
+    textarea { width: 100%; height: 300px; font-family: "Roboto Mono", monospace; font-size: 11.5px; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px; }
+    .bar { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+    button { border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 13px; }
+    button:disabled { opacity: .5; cursor: default; }
+    .primary { background: #1d4ed8; color: #fff; } .secondary { background: #e5e7eb; color: #1f2937; } .link { background: none; color: #1d4ed8; padding: 8px 4px; }
+    #result { margin-top: 12px; max-height: 230px; overflow: auto; }
+    .ok { color: #065f46; font-weight: 600; } .err { color: #b91c1c; font-weight: 600; }
+    table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+    td, th { text-align: left; vertical-align: top; padding: 5px 7px; border-bottom: 1px solid #e5e7eb; }
+    th { background: #f3f4f6; }
+    .accept { color: #065f46; } .reject { color: #b91c1c; } .skip { color: #6b7280; }
+    .muted { color: #6b7280; }
+  </style>
+</head>
+<body>
+  <div class="muted">Paste the complete JSON reply from Claude or ChatGPT. Code fences and text around the JSON are ignored. Importing the same reply twice is safe.</div>
+  <textarea id="json" placeholder='{"batch_id": "B-...", "results": [ ... ]}'></textarea>
+  <div class="bar">
+    <button class="primary" id="go" onclick="doImport()">Import results</button>
+    <button class="secondary" onclick="google.script.host.close()">Close</button>
+    <span class="muted">Demo:</span>
+    <button class="link" onclick="loadSample(false)">load sample response</button>
+    <button class="link" onclick="loadSample(true)">load malformed sample</button>
+  </div>
+  <div id="result"></div>
+  <script>
+    function esc(s) {
+      return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function setBusy(b) { document.getElementById('go').disabled = b; }
+    function loadSample(malformed) {
+      var runner = google.script.run.withSuccessHandler(fill);
+      if (malformed) runner.getMalformedSampleAiResponse(); else runner.getSampleAiResponse();
+    }
+    function fill(text) { document.getElementById('json').value = text; }
+    function doImport() {
+      var text = document.getElementById('json').value;
+      if (!text.trim()) { show({ ok: false, error: 'Paste the AI response first.' }); return; }
+      setBusy(true);
+      document.getElementById('result').innerHTML = '<span class="muted">Importing...</span>';
+      google.script.run
+        .withSuccessHandler(function (r) { setBusy(false); show(r); })
+        .withFailureHandler(function (e) { setBusy(false); show({ ok: false, error: e.message || String(e) }); })
+        .importAiResultsFromDialog(text);
+    }
+    function show(r) {
+      var h = '';
+      if (!r.ok) {
+        h = '<div class="err">Not imported: ' + esc(r.error) + '</div><div class="muted">Nothing was changed. Fix the response (or ask the AI to resend valid JSON) and try again.</div>';
+      } else {
+        h = '<div class="ok">' + r.accepted + ' accepted (' + r.flagged + ' flagged for review), ' + r.rejected + ' rejected, ' + r.skipped + ' already imported.</div>';
+        h += '<table><tr><th>#</th><th>Prospect</th><th>Outcome</th><th>Details</th></tr>';
+        (r.outcomes || []).forEach(function (o) {
+          h += '<tr><td>' + o.index + '</td><td>' + esc(o.prospectId) + '</td><td class="' + o.action + '">' + esc(o.action) +
+            '</td><td>' + esc((o.reasons || []).join(' ')) + '</td></tr>';
+        });
+        h += '</table><div class="muted" style="margin-top:6px">Next: ProspectFlow &gt; 5. Generate Outreach.</div>';
+      }
+      document.getElementById('result').innerHTML = h;
+    }
+  </script>
+</body>
+</html>

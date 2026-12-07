@@ -1,0 +1,253 @@
+{
+  "results": [
+    {
+      "prospect_id": "P-0003",
+      "company_summary": "BrightLoop Analytics is a 42-person, seed-stage SaaS company in New York that builds product analytics dashboards for mobile game studios.",
+      "qualification_score": 82,
+      "qualification_rationale": "Matches target industry, size and stage, and the contact is a co-founder/CEO. Its buyers are a narrow B2B niche (game studios). Current marketing maturity is unknown.",
+      "potential_opportunity": "Possibly: positioning and content aimed at game-studio product teams. This is an inference - no information about current marketing was supplied.",
+      "recommended_service": "Marketing Strategy",
+      "outreach_angle": "Reaching a narrow B2B audience (mobile game studios) efficiently.",
+      "verified_facts": [
+        "Builds product analytics dashboards for mobile game studios",
+        "Seed stage",
+        "42 employees",
+        "Based in New York"
+      ],
+      "inferred_points": [
+        "A narrow buyer audience may make targeted content more effective than broad campaigns"
+      ],
+      "confidence": "medium",
+      "missing_information": [
+        "Current marketing channels",
+        "Target studio size"
+      ],
+      "email_subject": "Reaching mobile game studios",
+      "email_body": "Hi {{first_name}},\n\nBrightLoop's focus on analytics dashboards for mobile game studios caught my eye. When the audience is that specific, a few well-placed pieces of content often do more than broad campaigns.\n\nWe're {{org_description}}. With a seed-stage team, I imagine marketing time is limited, so we usually start by finding the two or three places studios actually look for tools.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0004",
+      "company_summary": "Fernway Commerce is an 18-person, pre-seed e-commerce company in Austin running a direct-to-consumer marketplace for refurbished outdoor gear.",
+      "qualification_score": 78,
+      "qualification_rationale": "Early-stage e-commerce company in a target location; founder is the contact. Refurbished goods typically require buyer reassurance, which is relevant to conversion work.",
+      "potential_opportunity": "Possibly: product-page clarity around item condition and returns. Inferred from the business model, not from data about their site.",
+      "recommended_service": "Conversion Optimization",
+      "outreach_angle": "Building buyer confidence in refurbished products.",
+      "verified_facts": [
+        "Direct-to-consumer marketplace for refurbished outdoor gear",
+        "Pre-seed",
+        "18 employees",
+        "Austin, TX"
+      ],
+      "inferred_points": [
+        "Buyers of refurbished items may hesitate over condition before checkout"
+      ],
+      "confidence": "medium",
+      "missing_information": [
+        "Current conversion metrics",
+        "Traffic sources"
+      ],
+      "email_subject": "Refurbished gear and first-time buyers",
+      "email_body": "Hi {{first_name}},\n\nI came across Fernway Commerce and liked the idea of a marketplace for refurbished outdoor gear. With refurbished products, buyers often want extra reassurance about condition before they check out.\n\nWe're {{org_description}}. We often help early e-commerce teams test changes like clearer condition grading, better photos and more visible return policies.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0006",
+      "company_summary": "Quillstack is a 27-person, seed-stage EdTech company in Boston offering writing-feedback software for community colleges.",
+      "qualification_score": 80,
+      "qualification_rationale": "Target industry, size, stage and location; contact leads growth. Selling to colleges usually involves several stakeholders, where shareable content helps.",
+      "potential_opportunity": "Possibly: content that faculty champions can share internally. Inferred, not verified.",
+      "recommended_service": "Content Marketing",
+      "outreach_angle": "Helping a faculty champion make the case internally.",
+      "verified_facts": [
+        "Writing-feedback software for community colleges",
+        "Seed stage",
+        "27 employees",
+        "Boston"
+      ],
+      "inferred_points": [
+        "College purchasing likely involves multiple stakeholders"
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Current customer count"
+      ],
+      "email_subject": "Reaching community college faculty",
+      "email_body": "Hi {{first_name}},\n\nQuillstack's writing-feedback software for community colleges stood out to me, partly because selling into colleges usually involves several people signing off.\n\nWe're {{org_description}}. For education products, we tend to focus on material a faculty champion can share internally, such as short case studies and practical guides.\n\nYou may already have this covered as Head of Growth. If not, I'd be glad to compare notes.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0008",
+      "company_summary": "Parcelwise is a 64-person, Series A SaaS company in Toronto that helps small online retailers compare shipping rates and print labels.",
+      "qualification_score": 76,
+      "qualification_rationale": "Fits industry, size, stage and location; contact is VP of Marketing. Small online retailers are a large, price-sensitive audience.",
+      "potential_opportunity": "Possibly: search-focused content for retailers researching shipping costs. Inferred.",
+      "recommended_service": "Marketing Strategy",
+      "outreach_angle": "Reaching small retailers at the moment they compare shipping options.",
+      "verified_facts": [
+        "Helps small online retailers compare shipping rates and print labels",
+        "Series A",
+        "64 employees",
+        "Toronto"
+      ],
+      "inferred_points": [
+        "Small retailers may search for shipping comparisons when costs change"
+      ],
+      "confidence": "medium",
+      "missing_information": [
+        "Current acquisition channels"
+      ],
+      "email_subject": "Small retailers comparing shipping rates",
+      "email_body": "Hi {{first_name}},\n\nParcelwise helping small online retailers compare shipping rates is a clear, practical problem to solve. Retailers often go looking for answers exactly when their shipping costs change, which can be a useful moment to reach them.\n\nWe're {{org_description}}. We would look at where those retailers are searching today and what would help Parcelwise show up there.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0009",
+      "company_summary": "Tandem Pantry is a 12-person, seed-stage consumer company in New York selling meal-kit subscriptions built around shared cooking for couples.",
+      "qualification_score": 74,
+      "qualification_rationale": "Target industry, size, stage and location; CEO is the contact. Its couples-focused positioning is distinctive.",
+      "potential_opportunity": "Possibly: content built around the shared-cooking angle. Inferred.",
+      "recommended_service": "Content Marketing",
+      "outreach_angle": "Leaning into the shared-cooking positioning.",
+      "verified_facts": [
+        "Meal-kit subscriptions built around shared cooking for couples",
+        "Seed stage",
+        "12 employees",
+        "New York"
+      ],
+      "inferred_points": [
+        "A clear niche angle can make content easier to differentiate"
+      ],
+      "confidence": "medium",
+      "missing_information": [
+        "Subscriber numbers",
+        "Current channels"
+      ],
+      "email_subject": "Cooking together as the story",
+      "email_body": "Hi {{first_name}},\n\nTandem Pantry building meal kits around couples cooking together is a nicer angle than most of the category. That kind of specific idea is usually easier to turn into content people actually share.\n\nWe're {{org_description}}. I would be curious whether that shared-cooking story is already front and center in your marketing, or whether there is room to do more with it.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0012",
+      "company_summary": "Coralbyte Health is a 35-person, seed-stage health tech company in San Francisco providing appointment reminder software for independent dental clinics.",
+      "qualification_score": 70,
+      "qualification_rationale": "Matches all ICP criteria. Contact is the CTO, who may not own marketing decisions.",
+      "potential_opportunity": "Possibly: a clinic-facing website and sign-up flow. Inferred; nothing is known about the current site.",
+      "recommended_service": "Web Development",
+      "outreach_angle": "Making it easy for busy clinic owners to understand and sign up.",
+      "verified_facts": [
+        "Appointment reminder software for independent dental clinics",
+        "Seed stage",
+        "35 employees",
+        "San Francisco"
+      ],
+      "inferred_points": [
+        "Independent clinic owners may have little time to evaluate software"
+      ],
+      "confidence": "medium",
+      "missing_information": [
+        "Who owns marketing",
+        "Current website performance"
+      ],
+      "email_subject": "Sign-up flow for dental clinics",
+      "email_body": "Hi {{first_name}},\n\nCoralbyte's appointment reminders for independent dental clinics caught my attention. Clinic owners tend to be short on time, so the website and sign-up flow have to explain things quickly.\n\nWe're {{org_description}}. If the website or onboarding sits with your team, I would be happy to share a few ideas. If someone else owns it, I would appreciate a pointer.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0013",
+      "company_summary": "Ledgerly is a pre-seed fintech company automating bookkeeping categorization for freelancers.",
+      "qualification_score": "very high",
+      "qualification_rationale": "Strong fit.",
+      "potential_opportunity": "Possibly: freelancer-focused content.",
+      "recommended_service": "Content Marketing",
+      "outreach_angle": "Freelancer audience.",
+      "verified_facts": [
+        "Automates bookkeeping categorization for freelancers"
+      ],
+      "inferred_points": [],
+      "confidence": "medium",
+      "missing_information": [],
+      "email_subject": "Bookkeeping for freelancers",
+      "email_body": "Hi {{first_name}},\n\nShort note about Ledgerly.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0015",
+      "company_summary": "Sprout & Sill is a 9-person, seed-stage e-commerce company in Brooklyn, New York, selling houseplants and planters online with care guides.",
+      "qualification_score": 72,
+      "qualification_rationale": "Fits all ICP criteria. Its care guides suggest existing content that could support search and repeat purchases.",
+      "potential_opportunity": "Possibly: extending the care guides into search-friendly content. Inferred.",
+      "recommended_service": "Content Marketing",
+      "outreach_angle": "Getting more value from the care guides they already publish.",
+      "verified_facts": [
+        "Sells houseplants and planters online",
+        "Provides care guides",
+        "Seed stage",
+        "9 employees"
+      ],
+      "inferred_points": [
+        "Care guides could attract search traffic from new plant owners"
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Traffic sources"
+      ],
+      "email_subject": "Your plant care guides",
+      "email_body": "Hi {{first_name}},\n\nI noticed Sprout & Sill pairs its houseplants and planters with care guides. That is the kind of content new plant owners search for, and it can bring people back to buy again.\n\nWe're {{org_description}}. We could look at whether those guides are set up to be found and whether they lead readers back to the shop.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0018",
+      "company_summary": "Gridnote is a 55-person, Series A SaaS company in Austin building a shared spreadsheet-style planner for construction project teams.",
+      "qualification_score": 79,
+      "qualification_rationale": "Fits industry, size, stage and location; contact is the COO.",
+      "potential_opportunity": "Possibly: messaging aimed at construction project managers. Inferred.",
+      "recommended_service": "Marketing Strategy",
+      "outreach_angle": "Positioning for construction teams who live in spreadsheets.",
+      "verified_facts": [
+        "Shared spreadsheet-style planner for construction project teams",
+        "Series A",
+        "55 employees"
+      ],
+      "inferred_points": [
+        "Construction teams may be used to spreadsheets and wary of new tools"
+      ],
+      "confidence": "high",
+      "missing_information": [],
+      "email_subject": "Planning tools for construction teams",
+      "email_body": "Hi {{first_name}},\n\nCongrats on Gridnote's recent $8M Series A. A spreadsheet-style planner for construction teams makes a lot of sense, since many of those teams already run projects in spreadsheets.\n\nWe're {{org_description}}. We could help sharpen how Gridnote explains the switch to project managers who are comfortable with what they have.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0025",
+      "company_summary": "Northbeam Payments is a 48-person, Series A fintech company in New York. No product description was supplied, so its offering is unknown.",
+      "qualification_score": 55,
+      "qualification_rationale": "Matches size, stage, industry and location, but without a description there is no basis for a specific opportunity.",
+      "potential_opportunity": "Unknown - insufficient information.",
+      "recommended_service": "Marketing Strategy",
+      "outreach_angle": "General introduction only; research before sending.",
+      "verified_facts": [
+        "Fintech",
+        "Series A",
+        "48 employees",
+        "New York"
+      ],
+      "inferred_points": [],
+      "confidence": "low",
+      "missing_information": [
+        "Product description",
+        "Target customers",
+        "Current marketing channels"
+      ],
+      "email_subject": "Introduction from a small consulting team",
+      "email_body": "Hi {{first_name}},\n\nI came across Northbeam Payments while looking at fintech teams in New York.\n\nWe're {{org_description}}. I do not know enough about your product yet to suggest anything specific, so I would rather ask than guess: is marketing or your website something you are focused on this year?\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0999",
+      "company_summary": "Result for a prospect that is not in this batch.",
+      "qualification_score": 60,
+      "qualification_rationale": "n/a",
+      "potential_opportunity": "n/a",
+      "recommended_service": "Marketing Strategy",
+      "outreach_angle": "n/a",
+      "verified_facts": [],
+      "inferred_points": [],
+      "confidence": "medium",
+      "missing_information": [],
+      "email_subject": "Hello",
+      "email_body": "Hi {{first_name}},\n\nThis result should be rejected as unmatched.\n\n{{cta}}"
+    }
+  ]
+}
