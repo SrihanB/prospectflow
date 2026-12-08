@@ -9,7 +9,7 @@
 
 const APP = Object.freeze({
   NAME: 'ProspectFlow',
-  VERSION: '1.1.0',
+  VERSION: '1.1.1',
   MENU_TITLE: 'ProspectFlow',
 });
 

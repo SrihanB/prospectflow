@@ -638,4 +638,39 @@ test('regression #8: contact details in descriptions are redacted from the gener
   assert.strictEqual(res.redactions, 3);
 });
 
+test('verification blocker: closed P-0001 + bulk-pasted Follow-Up Due -> no follow-up planned', () => {
+  const ctx = fresh();
+  throughApproval(ctx);
+  const p1 = byCompany(ctx, 'Lumen Ledger');
+  ctx.run(`transitionRows_(${ss()}, [${p1._row}], STATUS.CLOSED, 'manual')`);
+  const statusCol = setCell(ctx, p1, 'status', 'Follow-Up Due');
+  const pipe = ctx.ss.getSheetByName('Pipeline');
+  ctx.g.__edit = { range: pipe.getRange(p1._row, statusCol, 1, 2), value: undefined, oldValue: undefined };
+  ctx.run('onEdit(this.__edit)');
+  const item = ctx.run(`createDrafts_(${ss()}, { live: false })`).items.find(i => i.prospectId === 'P-0001');
+  assert.strictEqual(item.action, 'skip');
+  assert.match(item.reason, /closure is recorded/);
+  const res = ctx.run(`transitionRows_(${ss()}, [${p1._row}], STATUS.APPROVED, 'manual')`);
+  assert.strictEqual(res.changed, 0, 'cannot be revived by re-approval');
+});
+
+test('verification regression: changed follow-up recipient -> re-approve via menu action -> follow-up planned', () => {
+  const ctx = fresh();
+  throughApproval(ctx);
+  ctx.run(`refreshFollowUps_(${ss()})`);
+  const p1 = byCompany(ctx, 'Lumen Ledger');
+  assert.strictEqual(p1.status, 'Follow-Up Due');
+  setCell(ctx, p1, 'contactEmail', 'priya.n@lumenledger.example');
+  let item = ctx.run(`createDrafts_(${ss()}, { live: false })`).items.find(i => i.prospectId === 'P-0001');
+  assert.match(item.reason, /changed after approval/);
+  const res = ctx.run(`transitionRows_(${ss()}, [${p1._row}], STATUS.APPROVED, 'manual')`);
+  assert.strictEqual(res.changed, 1, JSON.stringify(res.rejected));
+  const after = byCompany(ctx, 'Lumen Ledger');
+  assert.strictEqual(after.status, 'Follow-Up Due');
+  assert.strictEqual(after.touchCount, 1);
+  item = ctx.run(`createDrafts_(${ss()}, { live: false })`).items.find(i => i.prospectId === 'P-0001');
+  assert.strictEqual(item.action, 'would create');
+  assert.strictEqual(item.to, 'priya.n@lumenledger.example');
+});
+
 module.exports = { tests };

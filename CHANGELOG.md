@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 (2026-12-08): fixes from the verification pass
+
+| Issue | Fix | Regression tests |
+|---|---|---|
+| **Blocker:** a closed prospect (P-0001) could get a follow-up planned after *Follow-Up Due* was bulk-pasted over its status, because closing kept the approval record and the planner didn't check the recorded lifecycle. | Moving to *Closed*, *Disqualified*, *Replied* or *Converted* now withdraws the approval record. The draft planner refuses any prospect with a recorded closure, reply or conversion, even if an approval record were present. | Unit: lifecycle end withdraws approval and blocks planning. Integration: reviewer's exact sequence (close P-0001 → paste *Follow-Up Due* → preview) plans nothing, and re-approval is refused. |
+| **Regression:** changing a *Follow-Up Due* recipient blocked drafting (correct), but the suggested *Approve* action failed ("Cannot move from Follow-Up Due to Approved"). | *7. Approve Selected Prospects* on a *Follow-Up Due* row that was genuinely approved before now re-validates the current recipient and copy and refreshes the approval record **in place**. Status and send history are unchanged. Refused if the row has no prior approval or its lifecycle has ended. | Unit: in-place re-approval keeps status/touch count and still validates the recipient. Integration: change recipient → re-approve → follow-up planned to the new address. |
+
+108 tests pass (68 unit, 39 integration, 1 load-order). Reverting either fix makes its new tests fail. The synthetic demo is unchanged (11 drafts planned, 0 created). No other changes.
+
 ## 1.1.0 (2026-12-08): fixes from an independent review
 
 An independent review of 1.0.0 (static inspection plus reproductions in a separate copy) reported eight findings. Each was checked against the code and Google's documentation before any change. **All eight were confirmed and fixed.** One wording point was qualified (see #2). No features were added and the architecture is unchanged.

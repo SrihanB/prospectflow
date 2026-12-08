@@ -639,6 +639,40 @@ function testCases_() {
     A.eq(AiEnrichment.redactionCount([r]), 3);
   });
 
+  add('Regression', 'closing/replying/converting withdraws approval; a pasted Follow-Up Due on a closed prospect is not drafted', function () {
+    const r = approvedFixture_({ prospectId: 'P-1', status: STATUS.SENT, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B',
+      touchCount: 1, firstSentAt: TEST_NOW, contactName: 'Ann Lee', companyName: 'Acme' });
+    A.ok(StatusMachine.apply(r, STATUS.CLOSED, 'manual', { now: TEST_NOW }).ok);
+    A.eq(r.approvalFingerprint, '');
+    r.status = STATUS.FOLLOW_UP_DUE; // bulk paste
+    const p = DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0];
+    A.eq(p.action, 'skip');
+    A.includes(p.reason, 'closure is recorded');
+    // Even with an approval record restored, recorded lifecycle end still blocks.
+    approvedFixture_(r);
+    A.includes(DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0].reason, 'closure is recorded');
+    ['Replied', 'Converted', 'Disqualified'].forEach(function (s) {
+      const x = approvedFixture_({ prospectId: 'P-2', status: s === 'Disqualified' ? STATUS.ENRICHED : STATUS.SENT, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B' });
+      StatusMachine.apply(x, s, 'manual', { now: TEST_NOW });
+      A.eq(x.approvalFingerprint, '', s + ' withdraws approval');
+    });
+  });
+  add('Regression', 'follow-up row with a changed recipient can be re-approved in place (status and history kept)', function () {
+    const r = approvedFixture_({ prospectId: 'P-1', status: STATUS.FOLLOW_UP_DUE, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B',
+      touchCount: 1, firstSentAt: TEST_NOW, contactName: 'Ann Lee', companyName: 'Acme', draftStage: 'initial', draftId: 'r-1' });
+    r.contactEmail = 'ann@b.example';
+    A.includes(DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0].reason, 'changed after approval');
+    const res = StatusMachine.apply(r, STATUS.APPROVED, 'manual', { now: TEST_NOW });
+    A.ok(res.ok && !res.noop, res.reason);
+    A.eq(r.status, STATUS.FOLLOW_UP_DUE);
+    A.eq(r.touchCount, 1);
+    const p = DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0];
+    A.eq(p.action, 'create');
+    A.eq(p.stage, 'follow_up_1');
+    r.contactEmail = 'bad-address';
+    A.ok(!StatusMachine.check(r, STATUS.APPROVED, 'manual').ok, 're-approval still validates the recipient');
+  });
+
   // ---- End-to-end (pure) ----
   add('Workflow', 'end-to-end in memory: import -> qualify -> AI -> outreach -> approve -> dry-run plan', function () {
     const cfg = testConfig_();

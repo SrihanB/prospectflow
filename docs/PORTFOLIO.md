@@ -4,7 +4,7 @@
 An AI-assisted prospecting and outreach system built on Google Sheets and Apps Script. It qualifies startups, drafts personalized emails with Claude/ChatGPT and keeps a human in control of every send, at zero added cost.
 
 ## Short description (website card, ~60 words)
-**ProspectFlow** automates the repetitive parts of B2B startup outreach: importing Apollo exports, de-duplicating and scoring prospects against an ideal customer profile, preparing batch AI research prompts, validating the AI's JSON, generating personalized emails and creating Gmail drafts for review. Built on Google Sheets + Apps Script with no paid APIs, 104 automated tests and narrowly scoped permissions.
+**ProspectFlow** automates the repetitive parts of B2B startup outreach: importing Apollo exports, de-duplicating and scoring prospects against an ideal customer profile, preparing batch AI research prompts, validating the AI's JSON, generating personalized emails and creating Gmail drafts for review. Built on Google Sheets + Apps Script with no paid APIs, 108 automated tests and narrowly scoped permissions.
 
 ## Project page (~250 words)
 
@@ -17,7 +17,7 @@ An AI-assisted prospecting and outreach system built on Google Sheets and Apps S
 - An explicit state machine that also guards manual edits in the sheet.
 - Idempotent, resumable batch processing designed around Apps Script's execution limits.
 - Replaceable adapters for Apollo, LLM and Gmail integrations.
-- 104 automated tests against strict fakes of Google's services, run in CI.
+- 108 automated tests against strict fakes of Google's services, run in CI.
 
 **Stack.** Google Apps Script (V8 JavaScript), Google Sheets, Gmail API (advanced service), HTML Service, Node.js test harness, GitHub Actions.
 
@@ -26,7 +26,7 @@ An AI-assisted prospecting and outreach system built on Google Sheets and Apps S
 ## Résumé bullets (pick 2–3)
 - Built an AI-assisted prospecting and outreach platform on Google Sheets/Apps Script that imports, de-duplicates and scores leads against a configurable ICP, then generates personalized emails and Gmail drafts behind human approval, with no paid services.
 - Designed validation for LLM output (schema checks, ID/batch reconciliation, unsupported-claim detection, automatic template fallback), treating AI responses as untrusted input.
-- Engineered idempotent, resumable batch processing within Apps Script's 6-minute limit, with document locking, a state machine and narrowly scoped OAuth permissions. Covered by 104 automated tests in CI using custom fakes of Google services.
+- Engineered idempotent, resumable batch processing within Apps Script's 6-minute limit, with document locking, a state machine and narrowly scoped OAuth permissions. Covered by 108 automated tests in CI using custom fakes of Google services.
 
 ## Interview talking points
 1. **Why not GmailApp?** It needs full mailbox scope. I traded automatic reply detection for least privilege, and documented how to add it as an opt-in.

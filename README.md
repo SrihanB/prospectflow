@@ -5,7 +5,7 @@
 ProspectFlow turns a spreadsheet into a small sales-operations application. It imports prospect lists, cleans and de-duplicates them, scores them against a configurable ideal customer profile, prepares batch prompts for Claude or ChatGPT, validates the AI's JSON response, generates personalized outreach, and creates Gmail **drafts** for human review. It never sends email on its own.
 
 ![tests](https://github.com/YOUR-USERNAME/prospectflow/actions/workflows/test.yml/badge.svg)
-&nbsp;Zero dependencies · 104 automated tests · MIT licensed
+&nbsp;Zero dependencies · 108 automated tests · MIT licensed
 
 > **Context.** The workflow is modelled on manual startup outreach I did at Triton Trading Group (finding startups in Apollo, researching them, writing personalized emails, tracking replies). ProspectFlow is a **new, independent portfolio implementation** inspired by that experience. It was not built for or deployed at Triton Trading Group, and the repository contains no company or prospect data: every record in it is synthetic.
 
@@ -108,9 +108,9 @@ Daily use:
 
 ## 6. Testing and reliability
 
-- **104 automated tests**, run in Node with `npm test` (no dependencies) and in CI on every push:
-  - **66 unit tests** in `src/Tests.gs`. The same file runs inside Google Sheets via **Run Validation Tests**.
-  - **37 integration tests** that run the real menu orchestrators against a strict in-memory fake of SpreadsheetApp, Gmail, LockService and HtmlService. The fake throws when Apps Script would (range shape mismatches, writes outside the grid, 50k-character cells, unknown method names) and reproduces documented side effects (e.g. `insertCheckboxes()` resets values to `false`; formulas vs values; flush/lock ordering; a Gmail call that creates a draft but loses the response).
+- **108 automated tests**, run in Node with `npm test` (no dependencies) and in CI on every push:
+  - **68 unit tests** in `src/Tests.gs`. The same file runs inside Google Sheets via **Run Validation Tests**.
+  - **39 integration tests** that run the real menu orchestrators against a strict in-memory fake of SpreadsheetApp, Gmail, LockService and HtmlService. The fake throws when Apps Script would (range shape mismatches, writes outside the grid, 50k-character cells, unknown method names) and reproduces documented side effects (e.g. `insertCheckboxes()` resets values to `false`; formulas vs values; flush/lock ordering; a Gmail call that creates a draft but loses the response).
   - **1 load-order test** that loads all source files in reverse order, because Apps Script doesn't guarantee file order.
 - Covered: ingestion, duplicate detection, qualification, AI parsing and matching, template personalization, draft planning and MIME encoding, status transitions, error handling, concurrency, timeouts, and repeated execution without duplicates. Every finding from an independent review has a regression test, and each was checked to fail when its fix is reverted ([CHANGELOG.md](CHANGELOG.md)). Matrix: **[docs/TESTING.md](docs/TESTING.md)**.
 - Every action writes structured logs (*Logs*) and a measured summary (*Run History*: duration, processed, succeeded, skipped, failed).

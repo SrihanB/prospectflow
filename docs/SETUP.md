@@ -45,7 +45,7 @@ Click **Save** (disk icon).
 > **Google Workspace (work/school) accounts:** an administrator may block unverified scripts or Gmail scopes. Use a personal Gmail account for the demo if that happens.
 
 ### 5. Verify the installation
-1. **ProspectFlow › Setup & Demo › Run Validation Tests**: should report `66 passed, 0 failed` and write a *Test Results* tab.
+1. **ProspectFlow › Setup & Demo › Run Validation Tests**: should report `68 passed, 0 failed` and write a *Test Results* tab.
 2. **ProspectFlow › Setup & Demo › Run Full Demo (dry run)**: loads 28 synthetic rows and runs every step. Expect *"11 draft(s) would be created"*. Nothing is drafted or sent.
 3. Open **Run History** to see the real Apps Script timings for each step. These are the numbers to quote, not the Node timings.
 
@@ -64,7 +64,7 @@ clasp login
 3. In the repository:
    ```bash
    cp .clasp.json.example .clasp.json     # paste your Script ID (this file is git-ignored)
-   npm test                               # optional: 104 local tests
+   npm test                               # optional: 108 local tests
    clasp push -f                          # uploads src/ incl. appsscript.json
    ```
 4. Continue with **A.4**.

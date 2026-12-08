@@ -54,6 +54,11 @@ const Approval = {
   },
 };
 
+/** True once a reply, conversion or closure has been recorded: no further outreach. */
+function lifecycleEnded_(r) {
+  return !Util.isBlank(r.closedAt) || !Util.isBlank(r.repliedAt) || !Util.isBlank(r.convertedAt);
+}
+
 function isUncertainDraft_(draftId) { return Util.str(draftId).indexOf(DRAFT_UNCERTAIN_PREFIX) === 0; }
 
 /** Statuses that automation must never pick up again. */
@@ -80,6 +85,15 @@ const StatusMachine = {
         return pre0 ? { ok: false, reason: pre0 } : { ok: true, noop: false, reason: '' };
       }
       return { ok: true, noop: true, reason: '' };
+    }
+    // Re-approving a Follow-Up Due row after its recipient/copy changed: refresh the approval
+    // record in place, keeping the status and send history.
+    if (to === STATUS.APPROVED && from === STATUS.FOLLOW_UP_DUE) {
+      if (Util.isBlank(record.approvalFingerprint)) return { ok: false, reason: Approval.problem(record) };
+      if (lifecycleEnded_(record)) return { ok: false, reason: 'This prospect has a recorded reply, conversion or closure; no further outreach.' };
+      if (Approval.isValid(record)) return { ok: true, noop: true, reason: '' };
+      const preF = StatusMachine.preconditionFailure_(record, from, to);
+      return preF ? { ok: false, reason: preF } : { ok: true, noop: false, reapproveInPlace: true, reason: '' };
     }
     if (!TRANSITIONS[from]) return { ok: false, reason: 'Unknown current status "' + from + '".' };
     if (!TRANSITIONS[to]) return { ok: false, reason: 'Unknown status "' + to + '".' };
@@ -152,6 +166,12 @@ const StatusMachine = {
     if (!res.ok || res.noop) return res;
     const from = Util.str(record.status) || STATUS.IMPORTED;
     const now = (ctx && ctx.now) || Clock.now();
+    if (res.reapproveInPlace) {
+      record.approvedAt = now;
+      record.approvalFingerprint = Approval.fingerprint(record);
+      record.updatedAt = now;
+      return res;
+    }
     const intervals = (ctx && ctx.followUpIntervals) || [];
 
     switch (to) {
@@ -208,6 +228,8 @@ const StatusMachine = {
     }
     // Leaving Approved for anything other than a draft withdraws the approval.
     if (from === STATUS.APPROVED && to !== STATUS.APPROVED && to !== STATUS.DRAFT_CREATED) record.approvalFingerprint = '';
+    // Ending the relationship withdraws the approval, so a later status paste cannot revive outreach.
+    if ([STATUS.CLOSED, STATUS.DISQUALIFIED, STATUS.REPLIED, STATUS.CONVERTED].indexOf(to) !== -1) record.approvalFingerprint = '';
     record.status = to;
     record.updatedAt = now;
     return res;

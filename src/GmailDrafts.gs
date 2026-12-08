@@ -59,6 +59,10 @@ const DraftPlanner = {
       }
       if (!Util.isValidEmail(item.to)) { item.reason = 'Invalid recipient address.'; return; }
       if (Util.domainInList(Util.emailDomain(item.to), cfg.EXCLUDED_EMAIL_DOMAINS)) { item.reason = 'Recipient domain is on the excluded list.'; return; }
+      if (lifecycleEnded_(r)) {
+        item.reason = 'A reply, conversion or closure is recorded for this prospect; no further outreach is drafted.';
+        return;
+      }
       const approvalProblem = Approval.problem(r);
       if (approvalProblem) { item.reason = approvalProblem; return; }
       if (stage === DRAFT_STAGE.INITIAL) {

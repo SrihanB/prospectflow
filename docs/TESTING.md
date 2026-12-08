@@ -1,12 +1,12 @@
 # Testing
 
 ```bash
-npm test            # 104 tests, ~1 s, no dependencies
+npm test            # 108 tests, ~1 s, no dependencies
 npm run test:verbose
 npm run samples     # regenerate samples/ (CI fails if they drift from the code)
 ```
 
-Inside Google Sheets: **ProspectFlow › Setup & Demo › Run Validation Tests** runs the same 66 unit tests against in-memory fixtures (your data isn't touched) and writes a *Test Results* tab.
+Inside Google Sheets: **ProspectFlow › Setup & Demo › Run Validation Tests** runs the same 68 unit tests against in-memory fixtures (your data isn't touched) and writes a *Test Results* tab.
 
 ## How Apps Script code is tested in Node
 
@@ -29,7 +29,7 @@ Inside Google Sheets: **ProspectFlow › Setup & Demo › Run Validation Tests**
 ### Load order (1)
 All source files load and initialize in **reverse** order. Apps Script doesn't guarantee file order, so no top-level code may depend on another file.
 
-### Unit (66, `src/Tests.gs`)
+### Unit (68, `src/Tests.gs`)
 | Suite | What is verified |
 |---|---|
 | Utils (5) | domain/company/email normalization, employee-count parsing, issue codes |
@@ -42,12 +42,12 @@ All source files load and initialize in **reverse** order. Apps Script doesn't g
 | Drafts (5) | only Approved/Follow-Up Due, once per stage; invalid recipient, leftover placeholders, batch limit; synthetic live block; follow-up template + `Re:` subject; MIME header encoding + **header-injection** prevention |
 | Dashboard (1) | timestamp funnel, rates, n/a denominators, scope filter |
 | Workflow (1) | full in-memory pipeline → 11 planned drafts, none with placeholders |
-| Regression (9) | strict booleans; origin normalization/rejection; pasted Approved never drafts; edits invalidate approval and re-approval re-validates; draft-time linting; uncertain-marker hold + reconciliation; follow-ups need a recorded send; plan fingerprint; prompt redaction |
+| Regression (11) | strict booleans; origin normalization/rejection; pasted Approved never drafts; edits invalidate approval and re-approval re-validates; draft-time linting; uncertain-marker hold + reconciliation; follow-ups need a recorded send; plan fingerprint; prompt redaction; closing/replying/converting withdraws approval and blocks revived follow-ups; follow-up re-approval in place |
 
-### Integration (37, `test/integration.test.js`)
+### Integration (39, `test/integration.test.js`)
 Run the real orchestrators against the fake spreadsheet: workspace init idempotency and grid growth; refusal to overwrite reserved columns; config validation gate; import counts, raw preservation, **re-run imports nothing**; incremental imports; user columns preserved; qualification + idempotency; re-qualify after fixing an email; **time budget stop/resume**; **lock contention**; AI batch marking without PII; malformed → no changes, partial → complete batch, **repeat import skipped**; formula-injection guard; release pending AI; outreach generation + approval rules; **dry run makes zero Gmail calls** and logs 11 previews; live mode gates; live creation with **simulated API failure, retry and no duplicate drafts**; MIME decode; sent/follow-up/reply/convert lifecycle; **onEdit guard** revert + side effects; dashboard KPIs, synthetic banner, scope filter, chart de-duplication; logs/run history; full demo twice + reset; demo refuses real data; every menu handler exists and is public; dialog payload escaping and error alerts; **no send/external-call code paths and exactly three OAuth scopes in the manifest**; a **UI smoke test** that clicks every menu item on a demo workspace (including the in-sheet test run).
 
-**Audit regressions (9):** templates stay active after init/re-init (#1); create-then-lose-response is held and never duplicated, then reconciled via the dropdown (#2); marker is persisted and flushed before each Gmail call and flush precedes every lock release (#2); bulk-pasted Approved never drafts (#3); edited-after-approval copy blocked at draft time and re-approval (#6); blank/misspelled `DRY_RUN` stops actions (#4); plan changed after confirmation creates nothing (#5); user formulas and concurrent edits preserved (#7); contact details redacted from the prompt (#8).
+**Audit regressions (9):** templates stay active after init/re-init (#1); create-then-lose-response is held and never duplicated, then reconciled via the dropdown (#2); marker is persisted and flushed before each Gmail call and flush precedes every lock release (#2); bulk-pasted Approved never drafts (#3); edited-after-approval copy blocked at draft time and re-approval (#6); blank/misspelled `DRY_RUN` stops actions (#4); plan changed after confirmation creates nothing (#5); user formulas and concurrent edits preserved (#7); contact details redacted from the prompt (#8); closed prospect + pasted Follow-Up Due plans nothing; changed follow-up recipient can be re-approved and drafted.
 
 **Mutation check:** each fix was reverted in a scratch copy, one at a time, and at least one of these tests failed every time. See [CHANGELOG.md](../CHANGELOG.md).
 
