@@ -8,8 +8,11 @@
  *   5. assessReliability() - flags unsupported claims, placeholders, low confidence
  *   6. reconcile()         - matches results to prospects + batches, idempotently
  *
- * Privacy: contact names and email addresses are NEVER included in the prompt. The model
- * writes {{first_name}}; Apps Script fills it in locally when rendering the email.
+ * Privacy: the dedicated contact fields (name, email) are never included. Free-text fields
+ * (description, industry, location) are scanned and email addresses, phone numbers and the
+ * prospect's own contact name are redacted. Other personal details in free text cannot be
+ * detected reliably, so the prompt is shown for review before the user pastes it anywhere.
+ * The model writes {{first_name}}; Apps Script fills it in locally.
  *
  * Provider interface (replaceable):
  *   requestEnrichment(batch) -> {mode: 'manual', prompt} | {mode: 'sync', responseText}
@@ -55,21 +58,54 @@ const AiEnrichment = {
       .slice(0, size);
   },
 
-  /** Company-level data only - no personal contact information. */
-  promptPayload: function (r) {
+  /**
+   * Redacts email addresses, phone numbers (9-15 digits) and the prospect's own contact name
+   * from free text. @return {{text: string, count: number}}
+   */
+  redactFreeText: function (text, r) {
+    let count = 0;
+    let s = Util.str(text);
+    s = s.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, function () { count++; return '(email removed)'; });
+    s = s.replace(/\+?\(?\d[\d\s().-]{6,}\d/g, function (m) {
+      const digits = m.replace(/\D/g, '').length;
+      if (digits < 9 || digits > 15) return m;
+      count++; return '(phone removed)';
+    });
+    const name = Util.str(r && r.contactName);
+    if (name.length >= 3) {
+      s = s.replace(new RegExp(Util.escapeRegExp(name), 'gi'), function () { count++; return '(contact name removed)'; });
+    }
+    return { text: s, count: count };
+  },
+
+  /** Company-level data only; free text is redacted. Pass counter {n} to count redactions. */
+  promptPayload: function (r, counter) {
     const val = function (v) { return Util.isBlank(v) ? null : Util.str(v); };
+    const free = function (v) {
+      if (Util.isBlank(v)) return null;
+      const red = AiEnrichment.redactFreeText(v, r);
+      if (counter) counter.n += red.count;
+      return red.text;
+    };
     return {
       prospect_id: r.prospectId,
       company_name: val(r.companyName),
       website: val(r.website),
-      industry: val(r.industry),
-      description: val(r.description),
-      hq_location: val(r.location),
+      industry: free(r.industry),
+      description: free(r.description),
+      hq_location: free(r.location),
       employee_count: val(r.employeeCount),
       funding_stage: val(r.fundingStage),
       contact_title: val(r.contactTitle),
       rule_based_suggested_service: val(r.suggestedService),
     };
+  },
+
+  /** Number of contact details redacted from the free text of these records. */
+  redactionCount: function (records) {
+    const counter = { n: 0 };
+    records.forEach(function (r) { AiEnrichment.promptPayload(r, counter); });
+    return counter.n;
   },
 
   buildPrompt: function (batchId, records, cfg) {
@@ -129,7 +165,7 @@ const AiEnrichment = {
       JSON.stringify(schemaExample, null, 2),
       '',
       '## PROSPECT DATA (batch ' + batchId + ', ' + records.length + ' prospects; null = not available)',
-      JSON.stringify(records.map(AiEnrichment.promptPayload), null, 2)
+      JSON.stringify(records.map(function (r) { return AiEnrichment.promptPayload(r); }), null, 2)
     );
     return lines.join('\n');
   },
@@ -426,9 +462,11 @@ function generateAiBatch_(ss) {
       prompt: Util.truncate(prompt, 49000), lastResponse: '',
     }]);
     batches.commit();
-    run.info('AI', 'Created batch ' + batchId + ' with ' + selected.length + ' prospects (' + prompt.length + ' characters). No contact names or emails included.');
+    const redactions = AiEnrichment.redactionCount(selected);
+    run.info('AI', 'Created batch ' + batchId + ' with ' + selected.length + ' prospects (' + prompt.length + ' characters). Contact fields excluded; ' +
+      redactions + ' contact detail(s) redacted from free text.');
     const summary = run.finish(ss, 'Success', 'Batch ' + batchId + ': ' + selected.length + ' prospects.');
-    return { batchId: batchId, prompt: request.prompt || prompt, count: selected.length, pendingElsewhere: pendingElsewhere, summary: summary };
+    return { batchId: batchId, prompt: request.prompt || prompt, count: selected.length, redactions: redactions, pendingElsewhere: pendingElsewhere, summary: summary };
   });
 }
 

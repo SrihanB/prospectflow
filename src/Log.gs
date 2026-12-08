@@ -137,6 +137,8 @@ function withDocumentLock_(fn) {
   try {
     return fn();
   } finally {
-    lock.releaseLock();
+    // Google recommends flushing pending spreadsheet writes before releasing the lock, so the
+    // next lock holder sees them.
+    try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
   }
 }

@@ -87,6 +87,21 @@ const Outreach = {
       active.filter(function (t) { return !Util.str(t.service); })[0] || null;
   },
 
+  /**
+   * Blocking checks on the CURRENT copy (no config needed). Used at approval and again at
+   * draft time, so stale stored issue flags or later hand edits can never slip through.
+   */
+  blockingIssues: function (subject, body) {
+    const s = Util.str(subject), b = Util.str(body);
+    const issues = [];
+    if (!s) issues.push(Issues.make('EMPTY_SUBJECT', 'Subject is empty'));
+    if (!b) issues.push(Issues.make('EMPTY_BODY', 'Body is empty'));
+    const unresolved = Util.uniq(((s + b).match(/\{\{\s*([A-Za-z_]+)/g) || []).map(function (t) { return t.replace(/[{\s]/g, ''); }));
+    if (unresolved.length) issues.push(Issues.make('UNRESOLVED_PLACEHOLDER', 'Missing value for ' + unresolved.join(', ')));
+    if (/\[[^\]\n]{2,40}\]/.test(s + '\n' + b)) issues.push(Issues.make('BRACKET_PLACEHOLDER', 'Contains a bracket placeholder such as [Name]'));
+    return issues;
+  },
+
   /** Quality checks. Returns issue objects; codes in BLOCKING_OUTREACH_ISSUES block approval. */
   lint: function (subject, body, cfg, missing) {
     const issues = [];

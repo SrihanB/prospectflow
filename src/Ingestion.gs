@@ -77,8 +77,11 @@ const Ingestion = {
       }
     }
 
-    const origin = Util.slug(fields.dataOrigin);
-    c.dataOrigin = origin === 'synthetic' ? DATA_ORIGIN.SYNTHETIC : origin === 'real' ? DATA_ORIGIN.REAL : cfg.DEFAULT_DATA_ORIGIN;
+    const origin = Util.normalizeOrigin(fields.dataOrigin);
+    if (origin === null) {
+      fatal.push(Issues.make('INVALID_DATA_ORIGIN', 'Data Origin "' + Util.truncate(fields.dataOrigin, 20) + '" must be Real or Synthetic (or blank for the default)'));
+    }
+    c.dataOrigin = origin || Util.normalizeOrigin(cfg.DEFAULT_DATA_ORIGIN) || DATA_ORIGIN.REAL;
     c.source = Util.str(fields.source) || cfg.DEFAULT_SOURCE;
     c.dateImported = Util.toDate(fields.dateImported) || now;
 

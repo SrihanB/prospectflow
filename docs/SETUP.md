@@ -45,7 +45,7 @@ Click **Save** (disk icon).
 > **Google Workspace (work/school) accounts:** an administrator may block unverified scripts or Gmail scopes. Use a personal Gmail account for the demo if that happens.
 
 ### 5. Verify the installation
-1. **ProspectFlow › Setup & Demo › Run Validation Tests**: should report `57 passed, 0 failed` and write a *Test Results* tab.
+1. **ProspectFlow › Setup & Demo › Run Validation Tests**: should report `66 passed, 0 failed` and write a *Test Results* tab.
 2. **ProspectFlow › Setup & Demo › Run Full Demo (dry run)**: loads 28 synthetic rows and runs every step. Expect *"11 draft(s) would be created"*. Nothing is drafted or sent.
 3. Open **Run History** to see the real Apps Script timings for each step. These are the numbers to quote, not the Node timings.
 
@@ -64,7 +64,7 @@ clasp login
 3. In the repository:
    ```bash
    cp .clasp.json.example .clasp.json     # paste your Script ID (this file is git-ignored)
-   npm test                               # optional: 86 local tests
+   npm test                               # optional: 104 local tests
    clasp push -f                          # uploads src/ incl. appsscript.json
    ```
 4. Continue with **A.4**.
@@ -80,7 +80,9 @@ Use a **separate spreadsheet** for real data. Demo data and real data are kept a
 3. **Templates sheet:** rewrite the templates in your own voice. Keep `{{first_name}}` and `{{signature}}`.
 4. **Raw Imports:** select column E onward and set **Format › Number › Plain text** (prevents `11-50` becoming a date), then paste your authorized Apollo export **including its header row at cell E1**.
 5. Run steps **1 → 8**. Keep `DRY_RUN = TRUE` until the dry-run preview looks right.
-6. Set `DRY_RUN = FALSE` and run **8. Create Gmail Drafts**. You'll be asked to confirm the exact number of drafts. Review and send each one yourself from Gmail.
+6. Set `DRY_RUN = FALSE` (exactly TRUE/FALSE; anything else is rejected) and run **8. Create Gmail Drafts**. You'll be asked to confirm the exact number of drafts. If anything changes before it runs, nothing is created and you're asked again. Review and send each one yourself from Gmail.
+   - If a row's *Gmail Draft ID* shows `UNCERTAIN:…`, Gmail's response was lost or failed. Check Gmail › Drafts: if the draft is there, set the Status to *Draft Created*; if not, clear the *Gmail Draft ID* cell and run step 8 again.
+   - If you edit an approved email or recipient, approve it again (step 7). Drafts are only created for the exact copy you approved.
 7. After sending, select the rows and **Pipeline › Mark Selected as Sent**. Use **Pipeline › Refresh Follow-Ups** daily (or whenever you work the list).
 
 ### Optional: record a live draft for your demo video
@@ -91,6 +93,8 @@ Synthetic rows are blocked from live drafts. To show real draft creation on vide
 ## Updating to a new version
 
 Replace the `.gs`/`.html` files (or `clasp push -f`) and run **Initialize Workspace** again. It only adds missing columns, settings and templates. It never deletes data or overwrites your settings.
+
+> **Upgrading from 1.0.0:** Initialize adds the hidden *Approval Fingerprint* column. Prospects approved under 1.0.0 have no approval record, so re-approve them (select › **7. Approve Selected Prospects**; for rows already showing *Approved*, move them to *Qualified*/*Enriched* first). Make sure `DRY_RUN` and `ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC` are exactly TRUE or FALSE.
 
 ## Uninstalling
 

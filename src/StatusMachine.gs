@@ -30,6 +30,32 @@ const TRANSITIONS = Object.freeze({
   'Error': { 'Imported': 'any', 'Needs Review': 'any' },
 });
 
+/**
+ * Approval record. Approving stores a fingerprint of (prospect, recipient, subject, body).
+ * Draft creation requires the fingerprint to match the CURRENT values, so a status that was
+ * pasted or typed in bulk, or copy/recipient edited after approval, never produces a draft.
+ * This is the authoritative check; the onEdit guard is only a convenience.
+ */
+const Approval = {
+  fingerprint: function (r) {
+    return Util.sha256Hex(['v1', Util.str(r.prospectId), Util.str(r.contactEmail).toLowerCase(),
+      Util.str(r.emailSubject), Util.str(r.emailBody).replace(/\r\n/g, '\n')].join('\u241E'));
+  },
+  isValid: function (r) {
+    return !Util.isBlank(r.approvalFingerprint) && Util.str(r.approvalFingerprint) === Approval.fingerprint(r);
+  },
+  /** Human-readable reason why a record's approval is not valid ('' when valid). */
+  problem: function (r) {
+    if (Util.isBlank(r.approvalFingerprint)) {
+      return 'No approval record: the status was not set by "7. Approve Selected Prospects" (e.g. it was pasted). Move it to Qualified/Enriched and approve it.';
+    }
+    if (!Approval.isValid(r)) return 'Recipient, subject or body changed after approval. Review it and approve again (7. Approve Selected Prospects).';
+    return '';
+  },
+};
+
+function isUncertainDraft_(draftId) { return Util.str(draftId).indexOf(DRAFT_UNCERTAIN_PREFIX) === 0; }
+
 /** Statuses that automation must never pick up again. */
 const PROTECTED_STATUSES = Object.freeze(['Disqualified', 'Sent', 'Replied', 'Converted', 'Closed']);
 
@@ -45,7 +71,16 @@ const StatusMachine = {
    */
   check: function (record, to, actor) {
     const from = Util.str(record.status) || STATUS.IMPORTED;
-    if (from === to) return { ok: true, noop: true, reason: '' };
+    if (from === to) {
+      // Re-approving an Approved row refreshes its approval record - but only if it once had
+      // a genuine approval (copy edited since). A pasted "Approved" must go through a real transition.
+      if (to === STATUS.APPROVED && !Approval.isValid(record)) {
+        if (Util.isBlank(record.approvalFingerprint)) return { ok: false, reason: Approval.problem(record) };
+        const pre0 = StatusMachine.preconditionFailure_(record, from, to);
+        return pre0 ? { ok: false, reason: pre0 } : { ok: true, noop: false, reason: '' };
+      }
+      return { ok: true, noop: true, reason: '' };
+    }
     if (!TRANSITIONS[from]) return { ok: false, reason: 'Unknown current status "' + from + '".' };
     if (!TRANSITIONS[to]) return { ok: false, reason: 'Unknown status "' + to + '".' };
     const who = TRANSITIONS[from][to];
@@ -54,7 +89,9 @@ const StatusMachine = {
       return { ok: false, reason: 'Cannot move from "' + from + '" to "' + to + '". ' +
         (allowed.length ? 'Allowed: ' + allowed.join(', ') + '.' : '"' + from + '" is a final status.') };
     }
-    if (who === 'system' && actor !== 'system') {
+    // Manual reconciliation of an uncertain Gmail outcome: the user confirms the draft exists.
+    const confirmingUncertain = to === STATUS.DRAFT_CREATED && isUncertainDraft_(record.draftId);
+    if (who === 'system' && actor !== 'system' && !confirmingUncertain) {
       return { ok: false, reason: '"' + to + '" is set automatically by ProspectFlow (' + StatusMachine.systemHint_(to) + ').' };
     }
     const pre = StatusMachine.preconditionFailure_(record, from, to);
@@ -84,8 +121,10 @@ const StatusMachine = {
       if (Util.isBlank(r.emailSubject) || Util.isBlank(r.emailBody)) {
         return 'Cannot approve: generate outreach first (ProspectFlow > 5. Generate Outreach).';
       }
-      if (Issues.hasAny(r.outreachIssues, BLOCKING_OUTREACH_ISSUES)) {
-        return 'Cannot approve: fix the outreach issues first (' + Issues.codes(r.outreachIssues).join(', ') + ').';
+      // Validate the copy as it is NOW, not the issue flags stored when it was generated.
+      const blocking = Outreach.blockingIssues(r.emailSubject, r.emailBody);
+      if (blocking.length) {
+        return 'Cannot approve: fix the email first (' + Issues.format(blocking) + ').';
       }
     }
     if (to === STATUS.ENRICHED && from === STATUS.APPROVED && Util.isBlank(r.enrichedAt)) {
@@ -129,9 +168,14 @@ const StatusMachine = {
       case STATUS.APPROVED:
         record.approvedAt = now;
         if (from === STATUS.DRAFT_CREATED) StatusMachine.clearDraft_(record);
+        record.approvalFingerprint = Approval.fingerprint(record);
         break;
       case STATUS.DRAFT_CREATED:
         record.draftCreatedAt = now;
+        if (isUncertainDraft_(record.draftId)) {
+          record.draftId = 'confirmed-in-gmail-by-user';
+          record.lastError = '';
+        }
         break;
       case STATUS.FOLLOW_UP_DUE:
         if (from === STATUS.DRAFT_CREATED) StatusMachine.clearDraft_(record);
@@ -162,6 +206,8 @@ const StatusMachine = {
       default:
         break;
     }
+    // Leaving Approved for anything other than a draft withdraws the approval.
+    if (from === STATUS.APPROVED && to !== STATUS.APPROVED && to !== STATUS.DRAFT_CREATED) record.approvalFingerprint = '';
     record.status = to;
     record.updatedAt = now;
     return res;

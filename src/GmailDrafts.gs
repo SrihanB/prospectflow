@@ -3,15 +3,21 @@
  * Plans and creates Gmail DRAFTS. ProspectFlow has no code path that sends email.
  *
  * Safety layers (all must pass before a live draft is created):
- *   1. Config DRY_RUN must be FALSE (default TRUE).
- *   2. The menu action asks for explicit confirmation with the exact draft count.
- *   3. Only prospects in status Approved (or Follow-Up Due for follow-ups) are eligible.
- *   4. A draft is created at most once per prospect per sequence stage (draftStage + draftId).
+ *   1. Config DRY_RUN must be explicitly FALSE (default TRUE; invalid values are rejected).
+ *   2. The menu asks for confirmation, and the run only proceeds if the plan computed under
+ *      the lock is identical (fingerprint) to the plan the user confirmed.
+ *   3. Only Approved (or Follow-Up Due) prospects whose approval record matches the CURRENT
+ *      recipient, subject and body are eligible; current copy is re-checked for blocking issues.
+ *   4. At most one draft per prospect per sequence stage (draftStage + draftId).
  *   5. Recipients are re-validated; excluded domains are refused.
- *   6. Synthetic records are refused in live mode unless explicitly allowed.
+ *   6. Live mode requires a valid Data Origin; Synthetic is refused unless explicitly allowed.
  *   7. DRAFT_BATCH_LIMIT caps drafts per run.
- * Each draft's ID is written to the sheet immediately after creation, so a timeout
- * mid-run can never cause a duplicate draft on the next run.
+ *
+ * Gmail and Sheets cannot be updated in one transaction. Before each Gmail call an
+ * "UNCERTAIN:<run>" marker is written and flushed to the row; it is replaced by the real draft
+ * ID on success. If the call errors, the response is lost or the execution is killed, the
+ * marker stays and the row is HELD for manual reconciliation (check Gmail Drafts) instead of
+ * being retried - so ProspectFlow never creates a second draft for the same stage on its own.
  *
  * Gateway interface (replaceable):  createDraft({to, toName, subject, body}) -> {draftId, messageId}
  *   AdvancedGmailGateway_ uses the Gmail advanced service with the narrow gmail.compose scope
@@ -42,19 +48,29 @@ const DraftPlanner = {
       if (!stage) return;
       const item = { record: r, stage: stage, to: Util.str(r.contactEmail), subject: '', body: '', action: 'skip', reason: '' };
       items.push(item);
+      if (isUncertainDraft_(r.draftId)) {
+        item.reason = 'Held: an earlier Gmail call for this draft had an unknown outcome. Check Gmail Drafts for a draft to ' + item.to +
+          '. If it exists, set Status to Draft Created; if not, clear the Gmail Draft ID cell to retry.';
+        return;
+      }
       if (Util.str(r.draftStage) === stage && !Util.isBlank(r.draftId)) {
         item.reason = 'A draft for this stage already exists (' + r.draftId + ').';
         return;
       }
       if (!Util.isValidEmail(item.to)) { item.reason = 'Invalid recipient address.'; return; }
       if (Util.domainInList(Util.emailDomain(item.to), cfg.EXCLUDED_EMAIL_DOMAINS)) { item.reason = 'Recipient domain is on the excluded list.'; return; }
+      const approvalProblem = Approval.problem(r);
+      if (approvalProblem) { item.reason = approvalProblem; return; }
       if (stage === DRAFT_STAGE.INITIAL) {
         item.subject = Util.str(r.emailSubject);
         item.body = Util.str(r.emailBody);
-        if (!item.subject || !item.body) { item.reason = 'No outreach copy. Run Generate Outreach.'; return; }
-        if (Issues.hasAny(r.outreachIssues, BLOCKING_OUTREACH_ISSUES)) { item.reason = 'Outreach has blocking issues: ' + Issues.codes(r.outreachIssues).join(', '); return; }
-        if (/\{\{/.test(item.subject + item.body)) { item.reason = 'Outreach still contains {{placeholders}}.'; return; }
+        const blocking = Outreach.blockingIssues(item.subject, item.body);
+        if (blocking.length) { item.reason = 'Email has blocking issues: ' + Issues.format(blocking); return; }
       } else {
+        if (!(Number(r.touchCount || 0) > 0) || Util.isBlank(r.firstSentAt)) {
+          item.reason = 'Follow-up requested, but no sent email is recorded for this prospect.';
+          return;
+        }
         const c = Outreach.composeFollowUp(r, cfg, templates, stage);
         if (Issues.hasAny(Issues.format(c.issues), BLOCKING_OUTREACH_ISSUES)) {
           item.reason = 'Follow-up template problem: ' + Issues.format(c.issues.filter(function (i) { return BLOCKING_OUTREACH_ISSUES.indexOf(i.code) !== -1; }));
@@ -63,9 +79,16 @@ const DraftPlanner = {
         item.subject = c.subject;
         item.body = c.body;
       }
-      if (live && r.dataOrigin === DATA_ORIGIN.SYNTHETIC && !cfg.ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC) {
-        item.reason = 'Synthetic record: live drafts are disabled (ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC = FALSE).';
-        return;
+      if (live) {
+        const origin = Util.normalizeOrigin(r.dataOrigin);
+        if (origin !== DATA_ORIGIN.REAL && origin !== DATA_ORIGIN.SYNTHETIC) {
+          item.reason = 'Data Origin "' + Util.str(r.dataOrigin) + '" is not Real or Synthetic; live drafts are refused until it is corrected.';
+          return;
+        }
+        if (origin === DATA_ORIGIN.SYNTHETIC && cfg.ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC !== true) {
+          item.reason = 'Synthetic record: live drafts are disabled (ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC = FALSE).';
+          return;
+        }
       }
       if (creating >= cfg.DRAFT_BATCH_LIMIT) { item.reason = 'DRAFT_BATCH_LIMIT reached - run again to continue.'; return; }
       creating++;
@@ -74,6 +97,21 @@ const DraftPlanner = {
     return items;
   },
 };
+
+/** Fingerprint of everything a live run would create; binds confirmation to the exact plan. */
+function draftPlanFingerprint_(items) {
+  const lines = items.filter(function (i) { return i.action === 'create'; }).map(function (i) {
+    return [i.record.prospectId, i.to.toLowerCase(), i.stage, i.subject, i.body].join('\u241F');
+  }).sort();
+  return Util.sha256Hex(lines.join('\u241E'));
+}
+
+/** Read-only preview used by the menu before asking for confirmation. */
+function previewLiveDraftPlan_(ss) {
+  const cfg = ConfigService.load(ss);
+  const plan = DraftPlanner.plan(Table.open(ss.getSheetByName(SHEETS.PIPELINE), PIPELINE_SCHEMA).records(), cfg, TemplateRepo.load(ss), { live: true });
+  return { count: plan.filter(function (p) { return p.action === 'create'; }).length, fingerprint: draftPlanFingerprint_(plan), dryRun: cfg.DRY_RUN };
+}
 
 const Mime = {
   /** Removes CR/LF so header values cannot inject extra headers. */
@@ -117,7 +155,9 @@ AdvancedGmailGateway_.prototype.createDraft = function (msg) {
 
 /**
  * Orchestrator.
- * @param {{live: boolean, confirmed: boolean, gateway?: Object}} opts
+ * @param {{live: boolean, confirmed: boolean, planFingerprint?: string, gateway?: Object}} opts
+ *   Live runs require planFingerprint from previewLiveDraftPlan_(); if the plan changed since
+ *   the user confirmed it, nothing is created.
  * @return {{mode, created, skipped, failed, wouldCreate, items: Array, summary}}
  */
 function createDrafts_(ss, opts) {
@@ -126,12 +166,17 @@ function createDrafts_(ss, opts) {
     const cfg = ConfigService.load(ss);
     const live = !!options.live;
     if (live && cfg.DRY_RUN) throw new UserError('DRY_RUN is TRUE on the Config sheet, so live drafts are disabled. Set it to FALSE to create real Gmail drafts.');
-    if (live && options.confirmed !== true) throw new UserError('Live draft creation requires explicit confirmation.');
+    if (live && (options.confirmed !== true || !options.planFingerprint)) throw new UserError('Live draft creation requires explicit confirmation of the draft plan.');
     const templates = TemplateRepo.load(ss);
     const run = Runs.start('drafts', { mode: live ? 'live' : 'dry-run', maxRuntimeMs: cfg.MAX_RUNTIME_SECONDS * 1000 });
     const now = Clock.now();
     const pipeline = Table.open(ss.getSheetByName(SHEETS.PIPELINE), PIPELINE_SCHEMA);
     const plan = DraftPlanner.plan(pipeline.records(), cfg, templates, { live: live });
+    if (live && draftPlanFingerprint_(plan) !== options.planFingerprint) {
+      run.warn('Drafts', 'Draft plan changed after confirmation (recipients, content, stages or count). Nothing was created.');
+      run.finish(ss, 'Cancelled', 'Plan changed after confirmation; no drafts created.');
+      throw new UserError('The draft plan changed after you confirmed it (a recipient, email, status or count changed). Nothing was created. Run "8. Create Gmail Drafts" again to review the new plan.');
+    }
     const gateway = options.gateway || new AdvancedGmailGateway_();
     const out = [];
     let created = 0, wouldCreate = 0;
@@ -157,32 +202,51 @@ function createDrafts_(ss, opts) {
         continue;
       }
       if (run.outOfTime()) { row.action = 'skip'; row.reason = 'Time limit reached - run again.'; run.count('skipped'); continue; }
+      // 1. Persist + flush the "uncertain" marker BEFORE calling Gmail (write-ahead).
+      const prevStage = r.draftStage;
+      r.draftId = DRAFT_UNCERTAIN_PREFIX + run.id;
+      r.draftStage = item.stage;
+      r.lastError = 'Draft creation started ' + Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') +
+        ' - outcome unknown. Check Gmail Drafts for a draft to ' + item.to + ' ("' + Util.truncate(item.subject, 60) +
+        '"). If it exists, set Status to Draft Created; if not, clear the Gmail Draft ID cell to retry.';
+      r.updatedAt = now;
+      pipeline.markDirty(r);
+      pipeline.commit();
+      SpreadsheetApp.flush();
+      let res;
       try {
-        const res = gateway.createDraft({ to: item.to, toName: r.contactName, subject: item.subject, body: item.body });
-        r.draftId = res.draftId;
-        r.draftMessageId = res.messageId || '';
-        r.draftStage = item.stage;
-        r.lastError = '';
-        const t = StatusMachine.apply(r, STATUS.DRAFT_CREATED, 'system', { now: now });
-        if (!t.ok) run.warn('Drafts', 'Draft created but status not updated: ' + t.reason, r.prospectId);
-        pipeline.markDirty(r);
-        pipeline.commit(); // persist immediately: the draft exists now, whatever happens next
-        created++;
-        run.count('succeeded');
-        row.action = 'created';
-        row.draftId = res.draftId;
-        run.info('Drafts', 'Created ' + item.stage + ' draft ' + res.draftId + ' to ' + item.to, r.prospectId);
+        res = gateway.createDraft({ to: item.to, toName: r.contactName, subject: item.subject, body: item.body });
       } catch (e) {
-        r.lastError = 'Draft (' + item.stage + '): ' + e.message;
-        r.updatedAt = now;
-        pipeline.markDirty(r);
-        pipeline.commit();
         run.count('failed');
         row.action = 'failed';
-        row.reason = e.message;
-        run.error('Drafts', 'Draft creation failed: ' + e.message, r.prospectId);
-        if (e instanceof UserError) break; // configuration problem: stop, it will fail for every row
+        if (e instanceof UserError) {
+          // Raised before any Gmail request (e.g. service not enabled): definitely nothing was created.
+          r.draftId = ''; r.draftStage = prevStage; r.lastError = 'Draft (' + item.stage + '): ' + e.message;
+          pipeline.markDirty(r); pipeline.commit();
+          row.reason = e.message;
+          run.error('Drafts', 'Draft creation failed: ' + e.message, r.prospectId);
+          break; // configuration problem: it would fail for every row
+        }
+        // Gmail may or may not have created the draft: hold the row (marker stays) - never auto-retry.
+        r.lastError = 'Gmail returned an error (' + e.message + ') - outcome unknown. ' + r.lastError.replace(/^Draft creation started [^-]*- outcome unknown\. /, '');
+        pipeline.markDirty(r); pipeline.commit();
+        row.reason = 'Outcome unknown, held for reconciliation: ' + e.message;
+        run.error('Drafts', 'Draft creation outcome unknown (held, will not be retried automatically): ' + e.message, r.prospectId);
+        continue;
       }
+      // 2. Replace the marker with the real ID and persist immediately.
+      r.draftId = res.draftId;
+      r.draftMessageId = res.messageId || '';
+      r.lastError = '';
+      const t = StatusMachine.apply(r, STATUS.DRAFT_CREATED, 'system', { now: now });
+      if (!t.ok) run.warn('Drafts', 'Draft created but status not updated: ' + t.reason, r.prospectId);
+      pipeline.markDirty(r);
+      pipeline.commit();
+      created++;
+      run.count('succeeded');
+      row.action = 'created';
+      row.draftId = res.draftId;
+      run.info('Drafts', 'Created ' + item.stage + ' draft ' + res.draftId + ' to ' + item.to, r.prospectId);
     }
     const text = live
       ? created + ' draft(s) created, ' + run.counts.skipped + ' skipped, ' + run.counts.failed + ' failed.'

@@ -102,7 +102,10 @@ function handlePipelineEdit_(e) {
   const touchesStatus = c0 <= statusCol && statusCol <= c0 + e.range.getNumColumns() - 1 && e.range.getLastRow() >= 2;
   if (!touchesStatus) return;
   if (e.range.getNumRows() > 1 || e.range.getNumColumns() > 1) {
-    ss.toast('Multi-cell edits to Status are not validated. Prefer the ProspectFlow > Pipeline menu for bulk changes.', APP.NAME, 8);
+    // Pasted statuses cannot be validated here (Apps Script gives no old values for multi-cell
+    // edits). Safety does not depend on this guard: drafts require a matching approval record.
+    ss.toast('Statuses pasted in bulk are not validated and do not count as approval - no draft will be created for them. ' +
+      'Use the ProspectFlow > Pipeline menu or 7. Approve Selected Prospects.', APP.NAME, 10);
     return;
   }
   if (r0 < 2) return;

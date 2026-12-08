@@ -51,6 +51,13 @@ function demoRawRows_() {
 /** Two prospects from an earlier (synthetic) campaign, to demonstrate "previously processed". */
 function demoExistingPipeline_(now) {
   const daysAgo = function (n) { return Util.addDays(now, -n); };
+  return demoEarlierCampaignRows_(now, daysAgo).map(function (r) {
+    r.approvalFingerprint = Approval.fingerprint(r); // these rows were approved in the earlier campaign
+    return r;
+  });
+}
+
+function demoEarlierCampaignRows_(now, daysAgo) {
   return [
     {
       prospectId: 'P-0001', status: STATUS.SENT, companyName: 'Lumen Ledger', ruleScore: 100,
@@ -331,7 +338,7 @@ function resetDemoData_(ss) {
     let removed = 0;
     const pipeSheet = ss.getSheetByName(SHEETS.PIPELINE);
     const pipeline = Table.open(pipeSheet, PIPELINE_SCHEMA);
-    const synthRows = pipeline.records().filter(function (r) { return r.dataOrigin === DATA_ORIGIN.SYNTHETIC; })
+    const synthRows = pipeline.records().filter(function (r) { return Util.normalizeOrigin(r.dataOrigin) === DATA_ORIGIN.SYNTHETIC; })
       .map(function (r) { return r._row; }).sort(function (a, b) { return b - a; });
     synthRows.forEach(function (row) { pipeSheet.deleteRows(row, 1); removed++; });
 
@@ -385,7 +392,7 @@ function runFullDemo_(ss) {
   step('1. Import & validate', function () { return importProspects_(ss); });
   step('2. Rule-based qualification', function () { return qualifyProspects_(ss); });
   const batch = step('3. Generate AI batch prompt', function () { return generateAiBatch_(ss); },
-    function (r) { return r.count + ' prospects in ' + r.batchId + ' (prompt ' + r.prompt.length + ' chars, no names or emails)'; });
+    function (r) { return r.count + ' prospects in ' + r.batchId + ' (prompt ' + r.prompt.length + ' chars; contact fields excluded, ' + r.redactions + ' free-text redaction(s))'; });
   const records = Table.open(ss.getSheetByName(SHEETS.PIPELINE), PIPELINE_SCHEMA).records();
   const sample = buildDemoAiResponse_(records, batch.batchId);
   step('4a. Import malformed AI response', function () { return importAiResults_(ss, demoMalformedAiResponse_()); },

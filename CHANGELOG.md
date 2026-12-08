@@ -1,0 +1,38 @@
+# Changelog
+
+## 1.1.0 (2026-12-08): fixes from an independent review
+
+An independent review of 1.0.0 (static inspection plus reproductions in a separate copy) reported eight findings. Each was checked against the code and Google's documentation before any change. **All eight were confirmed and fixed.** One wording point was qualified (see #2). No features were added and the architecture is unchanged.
+
+| # | Severity | Finding | Verdict | Fix |
+|---|---|---|---|---|
+| 1 | P1 | Initialization disables every email template | **Confirmed.** Google documents that `insertCheckboxes()` "sets the value of all cells in the range to `false`". The mock didn't model this. | `Workspace.gs` applies checkbox **data validation** (`requireCheckbox()`), which renders the same checkbox and keeps values. The mock now reproduces the documented side effect. |
+| 2 | P1 | An uncertain Gmail outcome can produce a duplicate draft on retry | **Confirmed.** | Write-ahead marker: before each Gmail call, `UNCERTAIN:<run>` and the stage are saved and `SpreadsheetApp.flush()`ed. On success the marker is replaced with the draft ID. On any error, lost response or killed run the marker stays, and the row is **held** (never auto-retried) until the user checks Gmail and either sets *Draft Created* (permitted only for held rows) or clears the ID. `withDocumentLock_` now flushes before releasing the lock. The "never duplicates after a timeout" claim is replaced with an accurate description. |
+| 3 | P1 | Bulk (multi-cell) status edits bypass approval rules | **Confirmed.** | Approval is now an **approval record**: approving stores a SHA-256 fingerprint of prospect ID, recipient, subject and body, and leaving *Approved* withdraws it. The draft planner requires the fingerprint to match current values, so a pasted *Approved* never yields a draft, whatever the edit trigger saw. Pasted *Follow-Up Due* also needs a recorded send. The multi-cell toast now says pasted statuses don't count as approval. I didn't add sheet protection (it would prompt on every legitimate dropdown change); the fingerprint is the authoritative control. |
+| 4 | P2 | Invalid safety settings fail open; origin checks are case-sensitive and unknown origins default to Real | **Confirmed.** | Booleans are strict (`TRUE/FALSE/yes/no/1/0/on/off`, any case); anything else, including blank, is a validation error that stops every action. Origins are normalized case-insensitively. An unknown origin rejects the import row, and live drafts require a valid origin. The dashboard counts anything not clearly *Real* as synthetic/unverified. |
+| 5 | P2 | Confirmation not bound to the confirmed draft plan | **Confirmed** (a time-of-check/time-of-use gap). | The menu computes a fingerprint of the planned drafts (prospect, recipient, stage, subject, body). `createDrafts_` recomputes it under the lock and creates nothing if it differs. Live mode requires the fingerprint. |
+| 6 | P2 | Edited outreach bypasses fresh validation; approval stays intact | **Confirmed.** | Approval and draft planning re-run the blocking checks (empty copy, `{{…}}`, `[Name]`-style placeholders) on the **current** copy, ignoring stored flags. Any edit to recipient, subject or body invalidates the approval fingerprint; re-approval re-validates. |
+| 7 | P2 | Whole-row writes destroy user formulas and can overwrite concurrent edits | **Confirmed.** | `Table.commit()` writes only the application cells that changed, grouped into rectangles. Untouched cells (user formulas, user columns, cells edited by someone during a run) are never rewritten. Remaining limitation (documented): a concurrent edit to the *same* cell can still be lost. |
+| 8 | P2 | "Contact names and emails are never included" is too strong | **Confirmed.** Only the dedicated fields were excluded. | Free-text prompt fields (description, industry, location) are redacted for email addresses, phone numbers (9–15 digits) and the prospect's own contact name; the prompt dialog shows the redaction count and asks the user to review. Docs now say "dedicated contact fields excluded; free text redacted for detectable contact details", and describe the claim detector as a heuristic. |
+
+**Partial disagreement, on wording only (finding #2).** The audit is right that a deterministic identifier can't make Gmail creation idempotent, and that ambiguous outcomes need reconciliation. The fix follows that recommendation. One nuance: the original code did persist each draft ID right after a *successful* call, so duplicates required an error or a lost response, not just any timeout. The claim was still too strong and has been removed.
+
+**Also confirmed from the audit's scope notes:**
+- `gmail.compose` permits sending and reading/updating/deleting drafts. The privacy docs now separate what the scope allows from what the code does.
+- Dry run makes no Gmail calls, but it writes recipients and previews to Logs/Run History. The docs say so.
+
+### Corrected claims (docs and in-app text)
+README, PRIVACY_AND_SECURITY, ARCHITECTURE, DESIGN_REVIEW, PORTFOLIO, SETUP, TESTING, TROUBLESHOOTING, ROADMAP, DEMO_VIDEO, the prompt template doc, the *Start Here* tab and the prompt dialog. Removed or qualified: "cannot read your inbox" as a property of the permission, "never included" for contact data, "exactly-once"/"never duplicates" drafts, "no side effects" for dry run, and unqualified "verification" for the claim heuristic.
+
+### Schema change
+New hidden Pipeline column **Approval Fingerprint** (added automatically by *Initialize Workspace*). Prospects approved under 1.0.0 have no approval record and must be re-approved. See SETUP › Updating.
+
+### Testing
+- **104 tests pass** (was 86): 66 unit (+9), 37 integration (+9), 1 load-order.
+- Mocks now reproduce documented side effects: `insertCheckboxes()` → `false`; formulas vs values (`getFormulas`); apostrophe-forced text; flush and lock-release ordering; Gmail "draft created, response lost"; a hook to inspect the sheet during a Gmail call.
+- **Mutation check:** each fix was reverted one at a time in a scratch copy; every revert made at least one regression test fail (#1 insertCheckboxes, #2 hold logic, #2 flush-before-call, #3/#6 approval check, #4 lenient booleans, #5 plan check, #6 draft-time lint, #7 full-row writes, #8 redaction).
+- Full synthetic demo re-run: same outcomes as 1.0.0 (23 imported, 11 qualified, 9 enriched, 10 approved, 11 drafts planned, 0 created). `samples/` regenerated.
+- **Not yet done:** execution in real Google Apps Script (OAuth, real Gmail MIME acceptance, dialog rendering). That's the next step. See SETUP › Verify.
+
+## 1.0.0 (2026-12-07)
+Initial release.

@@ -59,6 +59,12 @@ function demoPipeline_(cfg) {
   return { records: existing.concat(res.newRecords), decisions: res.decisions };
 }
 
+/** Marks a fixture record as genuinely approved (approval record matches its content). */
+function approvedFixture_(r) {
+  r.approvalFingerprint = Approval.fingerprint(r);
+  return r;
+}
+
 function byCompany_(records, name) {
   return records.filter(function (r) { return r.companyName === name; })[0];
 }
@@ -265,7 +271,9 @@ function testCases_() {
     A.ok(StatusMachine.check(base, STATUS.APPROVED, 'manual').ok);
     A.ok(!StatusMachine.check(Object.assign({}, base, { emailBody: '' }), STATUS.APPROVED, 'manual').ok);
     A.ok(!StatusMachine.check(Object.assign({}, base, { contactEmail: 'bad' }), STATUS.APPROVED, 'manual').ok);
-    A.ok(!StatusMachine.check(Object.assign({}, base, { outreachIssues: 'UNRESOLVED_PLACEHOLDER: first_name' }), STATUS.APPROVED, 'manual').ok);
+    A.ok(!StatusMachine.check(Object.assign({}, base, { emailBody: 'Hi {{first_name}},' }), STATUS.APPROVED, 'manual').ok, 'unresolved placeholder');
+    A.ok(!StatusMachine.check(Object.assign({}, base, { emailBody: 'Hi [Your Name],' }), STATUS.APPROVED, 'manual').ok, 'bracket placeholder in CURRENT copy');
+    A.ok(StatusMachine.check(Object.assign({}, base, { outreachIssues: 'UNRESOLVED_PLACEHOLDER: x' }), STATUS.APPROVED, 'manual').ok, 'stale stored flag does not block fixed copy');
     A.ok(StatusMachine.check(Object.assign({}, base, { outreachIssues: 'BANNED_PHRASE: x' }), STATUS.APPROVED, 'manual').ok, 'soft issues do not block');
   });
   add('StatusMachine', 'marking sent tracks touches and schedules follow-ups', function () {
@@ -474,9 +482,9 @@ function testCases_() {
   // ---- Drafts ----
   add('Drafts', 'planner only drafts Approved / Follow-Up Due prospects, once per stage', function () {
     const cfg = testConfig_();
-    const ok = { prospectId: 'P-1', status: STATUS.APPROVED, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B', touchCount: 0 };
-    const done = Object.assign({}, ok, { prospectId: 'P-2', draftId: 'r-9', draftStage: 'initial' });
-    const qualified = Object.assign({}, ok, { prospectId: 'P-3', status: STATUS.QUALIFIED });
+    const ok = approvedFixture_({ prospectId: 'P-1', status: STATUS.APPROVED, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B', touchCount: 0 });
+    const done = approvedFixture_(Object.assign({}, ok, { prospectId: 'P-2', draftId: 'r-9', draftStage: 'initial' }));
+    const qualified = approvedFixture_(Object.assign({}, ok, { prospectId: 'P-3', status: STATUS.QUALIFIED }));
     const plan = DraftPlanner.plan([ok, done, qualified], cfg, defaultTemplates_(), { live: false });
     A.eq(plan.length, 2);
     A.eq(plan[0].action, 'create');
@@ -491,12 +499,12 @@ function testCases_() {
       Object.assign({}, base, { prospectId: 'P-2', emailBody: 'Hi {{first_name}}' }),
       Object.assign({}, base, { prospectId: 'P-3' }),
       Object.assign({}, base, { prospectId: 'P-4' }),
-    ], cfg, defaultTemplates_(), { live: false });
+    ].map(approvedFixture_), cfg, defaultTemplates_(), { live: false });
     A.deepEq(plan.map(function (p) { return p.action; }), ['skip', 'skip', 'create', 'skip']);
     A.includes(plan[3].reason, 'DRAFT_BATCH_LIMIT');
   });
   add('Drafts', 'synthetic records are blocked from live drafts but allowed in dry run', function () {
-    const r = { prospectId: 'P-1', status: STATUS.APPROVED, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B', touchCount: 0, dataOrigin: 'Synthetic' };
+    const r = approvedFixture_({ prospectId: 'P-1', status: STATUS.APPROVED, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B', touchCount: 0, dataOrigin: 'Synthetic' });
     A.eq(DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: true })[0].action, 'skip');
     A.eq(DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0].action, 'create');
     A.eq(DraftPlanner.plan([r], testConfig_({ ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC: true }), defaultTemplates_(), { live: true })[0].action, 'create');
@@ -504,8 +512,9 @@ function testCases_() {
   add('Drafts', 'follow-up drafts use the follow-up template and reply-style subject', function () {
     const cfg = testConfig_();
     const r = { prospectId: 'P-1', status: STATUS.FOLLOW_UP_DUE, contactName: 'Priya Natarajan', contactEmail: 'priya@lumenledger.example',
-      companyName: 'Lumen Ledger', emailSubject: 'An idea for Lumen Ledger', touchCount: 1, draftStage: 'initial', draftId: 'r-1', suggestedService: 'Web Development' };
-    const p = DraftPlanner.plan([r], cfg, defaultTemplates_(), { live: false })[0];
+      companyName: 'Lumen Ledger', emailSubject: 'An idea for Lumen Ledger', emailBody: 'Earlier email', touchCount: 1, firstSentAt: TEST_NOW,
+      draftStage: 'initial', draftId: 'r-1', suggestedService: 'Web Development' };
+    const p = DraftPlanner.plan([approvedFixture_(r)], cfg, defaultTemplates_(), { live: false })[0];
     A.eq(p.stage, 'follow_up_1');
     A.eq(p.action, 'create');
     A.eq(p.subject, 'Re: An idea for Lumen Ledger');
@@ -533,6 +542,101 @@ function testCases_() {
     A.eq(m.conversionRate, 0.5);
     A.eq(m.aiCompletionRate, null);
     A.eq(Metrics.compute([{ prospectId: 'P-3', status: 'Disqualified', dataOrigin: 'Synthetic' }], 'Real only', TEST_NOW, {}).total, 0);
+  });
+
+  // ---- Audit regressions (one or more per finding) ----
+  add('Regression', 'safety booleans are strict: blank or misspelled DRY_RUN fails validation (fail closed)', function () {
+    ['', 'TRU', 'maybe'].forEach(function (v) {
+      const cfg = ConfigService.fromRawValues({ DRY_RUN: v });
+      A.eq(cfg.DRY_RUN, null, 'parsed "' + v + '"');
+      A.ok(ConfigService.validate(cfg).some(function (e) { return e.indexOf('DRY_RUN must be TRUE or FALSE') !== -1; }), 'error for "' + v + '"');
+    });
+    A.eq(ConfigService.fromRawValues({ DRY_RUN: false }).DRY_RUN, false);
+    A.eq(ConfigService.fromRawValues({ DRY_RUN: 'FALSE' }).DRY_RUN, false);
+    A.ok(ConfigService.validate(ConfigService.fromRawValues({ ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC: 'yes please' })).length > 0);
+  });
+  add('Regression', 'data origin: any case accepted, unknown values rejected at import and refused for live drafts', function () {
+    A.eq(Util.normalizeOrigin('synthetic'), 'Synthetic');
+    A.eq(Util.normalizeOrigin(' REAL '), 'Real');
+    A.eq(Util.normalizeOrigin(''), '');
+    A.eq(Util.normalizeOrigin('demo'), null);
+    const c = Ingestion.normalize({ companyName: 'Acme', dataOrigin: 'demo' }, testConfig_(), TEST_NOW);
+    A.ok(c.fatal.some(function (i) { return i.code === 'INVALID_DATA_ORIGIN'; }));
+    const base = { status: STATUS.APPROVED, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B', touchCount: 0 };
+    const plan = DraftPlanner.plan([
+      approvedFixture_(Object.assign({}, base, { prospectId: 'P-1', dataOrigin: 'synthetic' })),
+      approvedFixture_(Object.assign({}, base, { prospectId: 'P-2', dataOrigin: 'demo' })),
+      approvedFixture_(Object.assign({}, base, { prospectId: 'P-3', dataOrigin: '' })),
+      approvedFixture_(Object.assign({}, base, { prospectId: 'P-4', dataOrigin: 'real' })),
+    ], testConfig_(), defaultTemplates_(), { live: true });
+    A.deepEq(plan.map(function (p) { return p.action; }), ['skip', 'skip', 'skip', 'create']);
+    A.includes(plan[0].reason, 'Synthetic');
+    A.includes(plan[1].reason, 'not Real or Synthetic');
+  });
+  add('Regression', 'a pasted "Approved" status without an approval record never yields a draft', function () {
+    const r = { prospectId: 'P-1', status: STATUS.APPROVED, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B', touchCount: 0 };
+    const p = DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0];
+    A.eq(p.action, 'skip');
+    A.includes(p.reason, 'No approval record');
+    A.ok(!StatusMachine.check(r, STATUS.APPROVED, 'manual').ok, 're-approving in place is refused');
+    A.ok(StatusMachine.check(r, STATUS.QUALIFIED, 'manual').ok, 'path back exists');
+  });
+  add('Regression', 'editing recipient or copy after approval invalidates it; re-approval re-validates current copy', function () {
+    const r = { prospectId: 'P-1', status: STATUS.QUALIFIED, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'Hi Ann,', touchCount: 0 };
+    A.ok(StatusMachine.apply(r, STATUS.APPROVED, 'manual', { now: TEST_NOW }).ok);
+    A.ok(Approval.isValid(r));
+    r.emailBody = 'Hi [Your Name],';
+    A.ok(!Approval.isValid(r));
+    A.includes(DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0].reason, 'changed after approval');
+    A.includes(StatusMachine.check(r, STATUS.APPROVED, 'manual').reason, 'BRACKET_PLACEHOLDER');
+    r.emailBody = 'Hi Ann, edited.';
+    const re = StatusMachine.apply(r, STATUS.APPROVED, 'manual', { now: TEST_NOW });
+    A.ok(re.ok && !re.noop, 're-approval after a valid edit');
+    A.ok(Approval.isValid(r));
+    r.contactEmail = 'b@b.example';
+    A.ok(!Approval.isValid(r), 'recipient change invalidates');
+    StatusMachine.apply(r, STATUS.QUALIFIED, 'manual', { now: TEST_NOW });
+    A.eq(r.approvalFingerprint, '', 'leaving Approved withdraws the approval');
+  });
+  add('Regression', 'draft-time check re-runs the blocking linter on current copy (stale flags ignored)', function () {
+    const r = approvedFixture_({ prospectId: 'P-1', status: STATUS.APPROVED, contactEmail: 'a@b.example', emailSubject: 'S',
+      emailBody: 'Hi [Your Name],', touchCount: 0, outreachIssues: '' });
+    A.includes(DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0].reason, 'BRACKET_PLACEHOLDER');
+  });
+  add('Regression', 'uncertain Gmail outcome: row is held; only the user can confirm the draft or clear the marker', function () {
+    const r = approvedFixture_({ prospectId: 'P-1', status: STATUS.APPROVED, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B',
+      touchCount: 0, draftId: DRAFT_UNCERTAIN_PREFIX + 'R-1', draftStage: 'initial' });
+    const p = DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: true })[0];
+    A.eq(p.action, 'skip');
+    A.includes(p.reason, 'Held');
+    A.ok(StatusMachine.apply(r, STATUS.DRAFT_CREATED, 'manual', { now: TEST_NOW }).ok, 'user confirms draft exists');
+    A.eq(r.draftId, 'confirmed-in-gmail-by-user');
+    A.ok(!StatusMachine.check(approvedFixture_({ prospectId: 'P-2', status: STATUS.APPROVED, draftId: 'r-1' }), STATUS.DRAFT_CREATED, 'manual').ok,
+      'manual Draft Created only allowed to resolve an uncertain marker');
+    r.status = STATUS.APPROVED; r.draftId = '';
+    A.eq(DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0].action, 'create', 'cleared marker -> eligible again');
+  });
+  add('Regression', 'follow-ups require a recorded send (pasted Follow-Up Due is ignored)', function () {
+    const r = approvedFixture_({ prospectId: 'P-1', status: STATUS.FOLLOW_UP_DUE, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: 'B', touchCount: 1 });
+    A.includes(DraftPlanner.plan([r], testConfig_(), defaultTemplates_(), { live: false })[0].reason, 'no sent email');
+  });
+  add('Regression', 'plan fingerprint changes when any recipient or content changes', function () {
+    const mk = function (body) {
+      return DraftPlanner.plan([approvedFixture_({ prospectId: 'P-1', status: STATUS.APPROVED, contactEmail: 'a@b.example', emailSubject: 'S', emailBody: body, touchCount: 0 })],
+        testConfig_(), defaultTemplates_(), { live: false });
+    };
+    A.eq(draftPlanFingerprint_(mk('B')), draftPlanFingerprint_(mk('B')));
+    A.ok(draftPlanFingerprint_(mk('B')) !== draftPlanFingerprint_(mk('B2')));
+  });
+  add('Regression', 'prompt redacts emails, phones and the contact name from free text, but not years or sizes', function () {
+    const cfg = testConfig_();
+    const r = { prospectId: 'P-9', companyName: 'Acme', contactName: 'Jane Doe', contactEmail: 'jane@company.example', status: STATUS.QUALIFIED,
+      description: 'Contact Jane Doe at jane@company.example or +1 (415) 555-0199. Founded 2019-2024, 1,200 users.', industry: 'SaaS', location: 'Austin' };
+    const prompt = AiEnrichment.buildPrompt('B-T', [r], cfg);
+    ['Jane Doe', 'jane@company.example', '555-0199'].forEach(function (x) { A.excludes(prompt, x, 'leaked ' + x); });
+    A.includes(prompt, '2019-2024');
+    A.includes(prompt, '1,200 users');
+    A.eq(AiEnrichment.redactionCount([r]), 3);
   });
 
   // ---- End-to-end (pure) ----

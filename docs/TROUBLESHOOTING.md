@@ -29,6 +29,7 @@ Start with the **Logs** tab: every action writes lines tagged with a Run ID, lev
 | Symptom | Fix |
 |---|---|
 | "Please fix the Config sheet" | The message lists each invalid setting (e.g. review threshold above qualify threshold). |
+| "DRY_RUN must be TRUE or FALSE" | Safety switches are strict: blank or misspelled values stop every action rather than being treated as FALSE. Type TRUE or FALSE. |
 | Good prospects in Needs Review | Read *Qualification Notes*: "Insufficient data" means unknown fields; "needs review: No contact email" means a blocking data issue. |
 | Changed the ICP but nothing changed | Qualification only processes *Imported* rows. Select rows and use **Re-qualify Selected Rows**. |
 
@@ -59,15 +60,19 @@ Start with the **Logs** tab: every action writes lines tagged with a Run ID, lev
 | Only a dry-run report appears | `DRY_RUN = TRUE` (default). Set it to `FALSE` on Config. |
 | "Synthetic record: live drafts are disabled" | Demo rows can't create live drafts unless `ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC = TRUE`. |
 | "A draft for this stage already exists" | Duplicate prevention. If you deleted the draft in Gmail, set Status back to *Approved* (this clears the draft ID) and run again. |
+| *Gmail Draft ID* shows `UNCERTAIN:R-…` / "Held: an earlier Gmail call … had an unknown outcome" | The Gmail call errored, its response was lost, or the run was stopped mid-call, so ProspectFlow can't know whether the draft exists and won't guess. Open **Gmail › Drafts** and search for the recipient. **Draft is there:** set Status to *Draft Created* (allowed only in this situation). **Draft is not there:** clear the *Gmail Draft ID* cell and run **8. Create Gmail Drafts** again. *Last Error* shows the original error. |
+| "No approval record: the status was not set by 7. Approve Selected Prospects" | The row shows *Approved* but was pasted or typed, not approved through the menu. Set it to *Qualified* (or *Enriched*), then **7. Approve Selected Prospects**. |
+| "Recipient, subject or body changed after approval" | You edited the email or address after approving. Review it, then **7. Approve Selected Prospects** again (re-checks the current copy). |
+| "The draft plan changed after you confirmed it" | Something changed between the confirmation dialog and the run (an edit, a status change, another user). Nothing was created. Run step 8 again to review the new plan. |
+| "Data Origin … is not Real or Synthetic" | Fix the *Data Origin* cell (any case of Real/Synthetic is accepted). Live drafts are refused until it's valid. |
 | "DRAFT_BATCH_LIMIT reached" | Run the action again; drafts are created in batches (default 25). |
-| A row shows *Last Error* after drafting | That Gmail API call failed (quota, network). The prospect stays *Approved*; re-run to retry only the failed ones. |
 
 ## Status and pipeline
 
 | Symptom | Fix |
 |---|---|
 | My Status change was reverted | The move isn't allowed. The toast explains why and lists the allowed statuses. See the state diagram in [ARCHITECTURE.md](ARCHITECTURE.md). |
-| "Multi-cell edits to Status are not validated" | Pasting many statuses at once bypasses the per-cell guard. Use the Pipeline menu for bulk changes. |
+| "Statuses pasted in bulk are not validated and do not count as approval" | Pasting many statuses at once can't be checked by the edit trigger. The pasted values stay, but pasted *Approved* rows won't get drafts. Use the Pipeline menu (or 7. Approve) for bulk changes. |
 | No follow-ups appear | Run **Pipeline › Refresh Follow-Ups**. Follow-ups are due `FOLLOW_UP_INTERVAL_DAYS` after each *Mark Sent*. |
 
 ## Runtime

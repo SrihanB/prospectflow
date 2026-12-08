@@ -16,7 +16,7 @@
 </head>
 <body>
   <ol>
-    <li>Click <b>Copy prompt</b> and paste it into Claude or ChatGPT (a new chat works best).</li>
+    <li>Review the prompt, then click <b>Copy prompt</b> and paste it into Claude or ChatGPT (a new chat works best).</li>
     <li>When the reply is complete, copy the JSON it returns.</li>
     <li>Click <b>Next: import results</b> (or use ProspectFlow &gt; 4. Import AI Results later).</li>
   </ol>
@@ -32,7 +32,9 @@
     var DATA = __PAYLOAD__;
     document.getElementById('prompt').value = DATA.prompt || '';
     document.getElementById('meta').textContent = 'Batch ' + DATA.batchId + ' - ' + DATA.count + ' prospects - ' +
-      (DATA.prompt || '').length.toLocaleString() + ' characters. Contact names and email addresses are not included.';
+      (DATA.prompt || '').length.toLocaleString() + ' characters. Contact name/email fields are excluded' +
+      (typeof DATA.redactions === 'number' ? ' and ' + DATA.redactions + ' contact detail(s) were redacted from descriptions' : '') +
+      '. Review the text before pasting: other personal details in free text cannot be detected automatically.';
     function copyPrompt() {
       var ta = document.getElementById('prompt');
       var done = function () { document.getElementById('status').textContent = 'Copied to clipboard.'; };

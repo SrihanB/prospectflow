@@ -33,16 +33,18 @@ sequenceDiagram
   U->>S: 2. Run Lead Qualification
   S->>S: score vs ICP -> Qualified / Needs Review / Disqualified
   U->>S: 3. Generate AI Batch Prompt
-  S-->>U: prompt (company data only, batch B-...)
+  S-->>U: prompt (contact fields excluded, free text redacted, batch B-...)
   U->>AI: paste prompt
   AI-->>U: JSON
   U->>S: 4. Import AI Results (paste JSON)
   S->>S: parse, validate schema, match batch/IDs, flag claims -> Enriched
   U->>S: 5. Generate Outreach
   S->>S: AI copy if reliable else template; fill placeholders locally; lint
-  U->>S: 6. Preview, edit, 7. Approve
+  U->>S: 6. Preview, edit, 7. Approve (stores approval fingerprint)
   U->>S: 8. Create Gmail Drafts
-  S->>G: drafts.create (only if DRY_RUN=FALSE and confirmed)
+  S->>S: write + flush UNCERTAIN marker
+  S->>G: drafts.create (only if DRY_RUN=FALSE, plan confirmed, approval matches)
+  S->>S: replace marker with draft ID (or hold row if outcome unknown)
   U->>G: review + send manually
   U->>S: Mark Sent / Replied / Converted
   S->>S: timestamps, follow-up dates, dashboard
@@ -84,7 +86,9 @@ stateDiagram-v2
 Rules worth knowing:
 - `system` transitions can't be made from the dropdown or menu. The `onEdit` guard reverts them with an explanation.
 - Side effects live in one place (`StatusMachine.apply`): *Sent* increments `Emails Sent`, sets first/last sent dates and computes `Next Follow-Up` from `FOLLOW_UP_INTERVAL_DAYS`. *Replied*/*Converted*/*Closed* clear it.
-- Draft stage required = `initial` when 0 emails were sent, else `follow_up_n`. A draft is created only if `Draft Stage` differs, which gives exactly one draft per stage.
+- Draft stage required = `initial` when 0 emails were sent, else `follow_up_n`. A draft is planned only if `Draft Stage` differs, or the ID is blank.
+- **Approval record.** Entering *Approved* stores `Approval Fingerprint` = SHA-256 of (prospect ID, recipient, subject, body). Leaving *Approved* for anything but *Draft Created* clears it. The planner requires it to match the current values, so the dropdown or a bulk paste can show "Approved" without producing a draft. Re-approving an *Approved* row is allowed only if it once had a genuine approval (copy edited since); the current copy is re-checked either way.
+- **Reconciliation.** *Draft Created* is automation-only, with one exception: when *Gmail Draft ID* holds an `UNCERTAIN:` marker, the user may set it to confirm the draft exists in Gmail.
 
 ## Data model (sheets)
 
@@ -106,11 +110,11 @@ Issue lists (`Data Issues`, `AI Flags`, `Outreach Issues`) use `CODE: message; C
 ### Table repository (`Table.gs`)
 - Columns are found by **header text**, so users can reorder columns or add their own.
 - `records()` does one `getValues()` for the whole table.
-- `commit()` writes only dirty rows, grouped into contiguous blocks, then appends new rows in one call. It grows the grid first if needed (new sheets have 26 columns; the Pipeline has 60).
+- `commit()` writes only the **cells that changed** (rectangles: consecutive rows with the same changed columns, split into contiguous column runs), then appends new rows in one call. User formulas, user columns and other cells edited during a run are not rewritten. It grows the grid first if needed (new sheets have 26 columns; the Pipeline has 61).
 - `cellSafe_()` prefixes text that starts with `= + - @` with an apostrophe, so it's stored as text (formula-injection guard).
 
 ### Runs and logging (`Log.gs`)
-`Runs.start(action)` → `run.info/warn/error/dryRun(...)` → `run.finish(ss)`. Log lines are buffered and written in one call. The run summary goes to *Run History*. `run.outOfTime()` implements the time budget (`MAX_RUNTIME_SECONDS`, default 270 s of Apps Script's 360 s). `withDocumentLock_()` wraps every mutating orchestrator.
+`Runs.start(action)` → `run.info/warn/error/dryRun(...)` → `run.finish(ss)`. Log lines are buffered and written in one call. The run summary goes to *Run History*. `run.outOfTime()` implements the time budget (`MAX_RUNTIME_SECONDS`, default 270 s of Apps Script's 360 s). `withDocumentLock_()` wraps every mutating orchestrator and calls `SpreadsheetApp.flush()` before releasing the lock.
 
 ### Ingestion (`Ingestion.gs`, `ProspectSource.gs`)
 1. `HeaderMapper` maps headers through an alias table (`fieldAliases_()`). For example, *Company*, *Organization* and *Account Name* all mean `companyName`. Highest-priority alias wins; unmapped columns are reported, never lost.
@@ -125,11 +129,11 @@ Issue lists (`Data Issues`, `AI Flags`, `Outreach Issues`) use `CODE: message; C
 Five weighted criteria (location, size, industry, funding, title), each *match / miss / unknown*. Score = matched weight ÷ total weight × 100. *Potential* = score if all unknowns matched. Decision order: hard exclusions → *Disqualified*; score ≥ qualify threshold → *Qualified* (or *Needs Review* if a blocking data issue exists); score ≥ review threshold → *Needs Review*; potential ≥ qualify threshold → *Needs Review* (insufficient data); otherwise *Disqualified*. Notes explain every decision, e.g. `Score 85/100 | Matched: location, size, industry, title | Missed: funding (Bootstrapped)`.
 
 ### AI enrichment (`AiEnrichment.gs`)
-- **Prompt:** org context, services (the AI may only recommend these), ICP, rules (no outside knowledge, no invented facts, verified vs inferred, placeholders only, `Hi {{first_name}},`), JSON schema, and the batch as JSON. Company data only.
+- **Prompt:** contact name/email fields excluded; free text (description, industry, location) redacted for email addresses, phone numbers and the contact's own name (`redactFreeText`). Org context, services (the AI may only recommend these), ICP, rules (no outside knowledge, no invented facts, verified vs inferred, placeholders only, `Hi {{first_name}},`), JSON schema, and the batch as JSON. Company data only.
 - **Parse:** strips code fences and surrounding prose, accepts `{results: [...]}`, a bare array or a single object, and reports truncation and JSON errors with context.
 - **Validate:** per-field types, ranges (`qualification_score` 0–100, numeric strings coerced), enums (`confidence`), length limits.
 - **Reconcile:** unknown batch → whole response rejected; per result: missing ID, duplicate in response, unknown prospect, wrong batch, not awaiting → rejected; already enriched → skipped (idempotent).
-- **Reliability flags:** `LOW_CONFIDENCE`, `UNSUPPORTED_CLAIM` (figures/years/funding/congratulations/"recent X" not in the supplied data), `BRACKET_PLACEHOLDER`, `UNKNOWN_PLACEHOLDER`, `CONTAINS_CONTACT_INFO`, `SERVICE_NOT_OFFERED`, `SCORE_DIVERGENCE` (≥ 40 points from the rule score), `NO_GREETING_PLACEHOLDER`; `INCOMPLETE_INFO` is informational only.
+- **Reliability flags** (heuristics, not fact verification): `LOW_CONFIDENCE`, `UNSUPPORTED_CLAIM` (figures/years/funding/congratulations/"recent X" not in the supplied data), `BRACKET_PLACEHOLDER`, `UNKNOWN_PLACEHOLDER`, `CONTAINS_CONTACT_INFO`, `SERVICE_NOT_OFFERED`, `SCORE_DIVERGENCE` (≥ 40 points from the rule score), `NO_GREETING_PLACEHOLDER`; `INCOMPLETE_INFO` is informational only.
 
 ### Outreach (`Outreach.gs`)
 - `render()` supports `{{var}}` and `{{var|fallback}}`. Values are not trimmed (spacing in phrases such as `{{location_phrase}}` matters). Unknown or empty required variables are reported as `UNRESOLVED_PLACEHOLDER`, which blocks approval.
@@ -139,7 +143,9 @@ Five weighted criteria (location, size, industry, funding, title), each *match /
 - Re-generation never overwrites hand-edited copy. Untouched template copy is upgraded to AI copy when a reliable AI result arrives.
 
 ### Gmail drafts (`GmailDrafts.gs`)
-`DraftPlanner.plan()` → per eligible prospect: `create` or `skip` with a reason. `Mime.build()` produces RFC 2822 plain text, with RFC 2047-encoded headers, base64 UTF-8 body and CR/LF stripped from headers (blocks header injection). `AdvancedGmailGateway_` calls `Gmail.Users.Drafts.create`. Each draft ID is committed to the sheet immediately after creation. A failure records `Last Error` and leaves the prospect *Approved* for retry.
+`DraftPlanner.plan()` → per eligible prospect: `create` or `skip` with a reason (held marker, existing draft, invalid/excluded recipient, missing or stale approval, blocking issues in the current copy, no recorded send for a follow-up, invalid or synthetic origin in live mode, batch limit). `draftPlanFingerprint_()` hashes the planned creates. The menu confirms that plan, and `createDrafts_` refuses to run if the plan recomputed under the lock differs. `Mime.build()` produces RFC 2822 plain text, with RFC 2047-encoded headers, base64 UTF-8 body and CR/LF stripped from headers (blocks header injection). `AdvancedGmailGateway_` calls `Gmail.Users.Drafts.create`.
+
+Per draft: (1) write `UNCERTAIN:<run>` to *Gmail Draft ID* plus the target stage, commit, `SpreadsheetApp.flush()`; (2) call Gmail; (3) on success replace the marker with the real ID and commit. A `UserError` raised before any request (service not enabled) clears the marker. Any other error keeps it, and the row is held for manual reconciliation. Gmail and Sheets can't share a transaction, so this design prefers a held row to a possible duplicate.
 
 ### Dashboard (`Dashboard.gs`)
 `Metrics.compute()` (pure) → `renderDashboard_()`. KPI cards, pipeline distribution, funnel (timestamp-based), upcoming follow-ups, automation activity from *Run History*, and two native charts (rebuilt on refresh, never duplicated). A banner appears whenever synthetic records are in scope.
@@ -169,10 +175,10 @@ Selected by `PROSPECT_SOURCE` and `ENRICHMENT_PROVIDER` on the Config sheet. Int
 
 | Constraint | Handling |
 |---|---|
-| 6 min per execution | time budget + resumable idempotent steps; draft cap |
+| 6 min per execution | time budget + resumable idempotent steps; draft cap; write-ahead marker so a killed run holds (not repeats) an in-flight draft |
 | Slow service calls | one read per table; block writes; buffered logs |
 | Simple-trigger limits (`onEdit`: no authorization, 30 s) | guard only reads/writes the bound sheet |
-| Concurrent executions | `LockService.getDocumentLock()` |
+| Concurrent executions | `LockService.getDocumentLock()`, flush before release |
 | 50,000 characters per cell | stored prompts/responses truncated with "…" |
 | Grid size of new sheets | `ensureSheetSize_()` before bulk writes |
 | Private functions (`name_`) can't be called from menus/`google.script.run` | public `menu*` / dialog functions, private everything else (tested) |

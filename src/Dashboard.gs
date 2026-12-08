@@ -16,8 +16,8 @@ const DASHBOARD_SCOPES = Object.freeze(['All data', 'Real only', 'Synthetic only
 
 const Metrics = {
   inScope: function (r, scope) {
-    if (scope === 'Real only') return r.dataOrigin !== DATA_ORIGIN.SYNTHETIC;
-    if (scope === 'Synthetic only') return r.dataOrigin === DATA_ORIGIN.SYNTHETIC;
+    if (scope === 'Real only') return Util.normalizeOrigin(r.dataOrigin) === DATA_ORIGIN.REAL;
+    if (scope === 'Synthetic only') return Util.normalizeOrigin(r.dataOrigin) !== DATA_ORIGIN.REAL;
     return true;
   },
 
@@ -59,8 +59,9 @@ const Metrics = {
     return {
       scope: scope,
       total: recs.length,
-      synthetic: recs.filter(function (r) { return r.dataOrigin === DATA_ORIGIN.SYNTHETIC; }).length,
-      real: recs.filter(function (r) { return r.dataOrigin !== DATA_ORIGIN.SYNTHETIC; }).length,
+      // Anything not clearly Real is counted (and bannered) as synthetic/unverified.
+      synthetic: recs.filter(function (r) { return Util.normalizeOrigin(r.dataOrigin) !== DATA_ORIGIN.REAL; }).length,
+      real: recs.filter(function (r) { return Util.normalizeOrigin(r.dataOrigin) === DATA_ORIGIN.REAL; }).length,
       byStatus: byStatus,
       evaluated: evaluated,
       qualified: qualified,

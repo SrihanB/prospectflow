@@ -5,7 +5,7 @@
 ProspectFlow turns a spreadsheet into a small sales-operations application. It imports prospect lists, cleans and de-duplicates them, scores them against a configurable ideal customer profile, prepares batch prompts for Claude or ChatGPT, validates the AI's JSON response, generates personalized outreach, and creates Gmail **drafts** for human review. It never sends email on its own.
 
 ![tests](https://github.com/YOUR-USERNAME/prospectflow/actions/workflows/test.yml/badge.svg)
-&nbsp;Zero dependencies · 86 automated tests · MIT licensed
+&nbsp;Zero dependencies · 104 automated tests · MIT licensed
 
 > **Context.** The workflow is modelled on manual startup outreach I did at Triton Trading Group (finding startups in Apollo, researching them, writing personalized emails, tracking replies). ProspectFlow is a **new, independent portfolio implementation** inspired by that experience. It was not built for or deployed at Triton Trading Group, and the repository contains no company or prospect data: every record in it is synthetic.
 
@@ -95,22 +95,24 @@ Daily use:
 
 ## 5. Technical decisions
 
-- **Least-privilege permissions.** `GmailApp.createDraft` requires full mailbox access (`https://mail.google.com/`). ProspectFlow uses the built-in *Gmail advanced service* with `gmail.compose` and pins exactly three scopes in the manifest: this spreadsheet only, compose, and UI. The script cannot read your inbox. (Trade-off: replies can't be detected automatically, so they are recorded by the user.)
-- **Human-in-the-loop AI without API costs.** The AI step is an adapter (`ManualCopyPasteProvider`). The prompt contains company data only. Names and emails stay in the sheet, and the model writes `{{first_name}}`, which is filled in locally.
+- **Least-privilege permissions.** `GmailApp.createDraft` requires full mailbox access (`https://mail.google.com/`). ProspectFlow uses the built-in *Gmail advanced service* with `gmail.compose` and pins exactly three scopes in the manifest: this spreadsheet only, compose, and UI. Google describes `gmail.compose` as "manage drafts and send emails": it doesn't grant inbox reading, but it *does* allow reading, changing and deleting drafts and sending. ProspectFlow's only Gmail call is `drafts.create` (a test scans the source for send/other calls), but the scope itself doesn't enforce "drafts only". (Trade-off: replies can't be detected automatically, so they are recorded by the user.)
+- **Human-in-the-loop AI without API costs.** The AI step is an adapter (`ManualCopyPasteProvider`). The dedicated contact fields (name, email) are never put in the prompt; email addresses, phone numbers and the prospect's contact name are redacted from free-text fields, and the prompt is shown for review before you paste it. Other personal details in free text can't be detected automatically. The model writes `{{first_name}}`, which is filled in locally.
 - **Trust but verify AI output.** Responses go through tolerant extraction (code fences, prose), strict schema validation, batch/ID matching, and a heuristic hallucination guard that flags figures, funding talk, congratulations and "recent X" claims that do not appear in the supplied data. In `auto` mode a flagged AI draft falls back to the template.
-- **Explicit state machine.** One transition table governs code, menu actions and the Status dropdown (an `onEdit` guard reverts illegal moves). Automation-only states (e.g. *Draft Created*) can't be set by hand; disqualified and completed leads can't be reprocessed.
-- **Idempotency everywhere.** Raw rows are marked once processed; duplicates are detected against the whole pipeline; AI results for already-enriched prospects are skipped; a draft is created at most once per prospect per sequence stage and its ID is saved immediately after creation; hand-edited emails are never overwritten.
-- **Apps Script limits.** One bulk read per table, dirty-row writes in contiguous blocks, a document lock against concurrent runs, a time budget that stops cleanly before the 6-minute limit, and capped draft batches.
+- **Explicit state machine with an approval record.** One transition table governs code, menu actions and the Status dropdown (an `onEdit` guard reverts illegal single-cell moves). Approving stores a fingerprint of the recipient, subject and body. Drafts are only created when it matches the *current* values and the current copy passes the blocking checks, so a status pasted in bulk, or an email edited after approval, never produces a draft.
+- **Idempotency, and honesty about where it ends.** Raw rows are marked once processed; duplicates are detected against the whole pipeline; AI results for already-enriched prospects are skipped; hand-edited emails are never overwritten. Gmail and Sheets can't be updated in one transaction, so before each Gmail call an `UNCERTAIN:` marker is written and flushed to the row. If the call errors, the response is lost or the execution dies, the row is **held for manual reconciliation** (check Gmail Drafts) instead of being retried. ProspectFlow never creates a second draft for the same stage on its own.
+- **Confirmation bound to the plan.** Live runs carry a fingerprint of the exact plan the user confirmed. If any recipient, email, stage or count changes before the run takes the lock, nothing is created.
+- **Fail closed.** Safety switches must be explicitly TRUE/FALSE (a blank or misspelled `DRY_RUN` stops every action), and live drafts require a valid *Data Origin*.
+- **Apps Script limits.** One bulk read per table, writes of only the changed cells, a document lock (with a flush before release) against concurrent runs, a time budget that stops cleanly before the 6-minute limit, and capped draft batches.
 - **Configuration over code.** ICP, weights, thresholds, services, sender identity, tone, banned phrases and follow-up intervals live on the *Config* sheet and are validated before any run.
-- **Safe spreadsheet writes.** Text that starts with `=`, `+`, `-` or `@` is written as plain text, so AI output or imported data can't inject spreadsheet formulas.
+- **Safe spreadsheet writes.** Only application cells that changed are written, so user formulas, extra columns and other cells edited during a run are preserved. Text that starts with `=`, `+`, `-` or `@` is written as plain text, so AI output or imported data can't inject spreadsheet formulas.
 
 ## 6. Testing and reliability
 
-- **86 automated tests**, run in Node with `npm test` (no dependencies) and in CI on every push:
-  - **57 unit tests** in `src/Tests.gs`. The same file runs inside Google Sheets via **Run Validation Tests**.
-  - **28 integration tests** that run the real menu orchestrators against a strict in-memory fake of SpreadsheetApp, Gmail, LockService and HtmlService. The fake throws when Apps Script would (range shape mismatches, writes outside the grid, 50k-character cells, unknown method names).
+- **104 automated tests**, run in Node with `npm test` (no dependencies) and in CI on every push:
+  - **66 unit tests** in `src/Tests.gs`. The same file runs inside Google Sheets via **Run Validation Tests**.
+  - **37 integration tests** that run the real menu orchestrators against a strict in-memory fake of SpreadsheetApp, Gmail, LockService and HtmlService. The fake throws when Apps Script would (range shape mismatches, writes outside the grid, 50k-character cells, unknown method names) and reproduces documented side effects (e.g. `insertCheckboxes()` resets values to `false`; formulas vs values; flush/lock ordering; a Gmail call that creates a draft but loses the response).
   - **1 load-order test** that loads all source files in reverse order, because Apps Script doesn't guarantee file order.
-- Covered: ingestion, duplicate detection, qualification, AI parsing and matching, template personalization, draft planning and MIME encoding, status transitions, error handling, concurrency, timeouts, and repeated execution without duplicates. Matrix: **[docs/TESTING.md](docs/TESTING.md)**.
+- Covered: ingestion, duplicate detection, qualification, AI parsing and matching, template personalization, draft planning and MIME encoding, status transitions, error handling, concurrency, timeouts, and repeated execution without duplicates. Every finding from an independent review has a regression test, and each was checked to fail when its fix is reverted ([CHANGELOG.md](CHANGELOG.md)). Matrix: **[docs/TESTING.md](docs/TESTING.md)**.
 - Every action writes structured logs (*Logs*) and a measured summary (*Run History*: duration, processed, succeeded, skipped, failed).
 
 > **Limitation:** the Node tests use fakes. They prove the logic, not Google's servers. Run the **Run Full Demo** and **Run Validation Tests** menu items in your own Google account once after installing.
@@ -124,7 +126,7 @@ From `samples/demo-run-report.md`, produced by the same `runFullDemo_()` functio
 | Raw rows | 28 (incl. deliberate duplicates, invalid rows, a pasted-twice header) |
 | Import | 23 imported · 3 duplicates (exact, e-mail case, previously processed) · 1 rejected (no company) · 1 header row skipped |
 | Qualification | 11 qualified · 7 needs review · 5 disqualified (excluded industry, size, keyword, low score) |
-| AI batch | 10 prospects, ~8k-character prompt, **0 names or emails** |
+| AI batch | 10 prospects, ~8k-character prompt; contact name/email fields excluded, free text scanned for contact details |
 | AI import | malformed response rejected with no changes · 9 accepted · 2 rejected (bad score type, unknown ID) · 2 flagged (invented "$8M" raise; low confidence) · re-import: 9 skipped |
 | Outreach | 10 emails: 7 AI-assisted, 3 template (incl. 2 automatic fallbacks from flagged AI drafts) |
 | Gmail (dry run) | 11 drafts planned (10 first-touch + 1 due follow-up), 0 created |
@@ -163,6 +165,11 @@ Code sketches, quotas and the rest of the roadmap: **[docs/ROADMAP.md](docs/ROAD
 ## Known limitations
 
 - Replies and sends are recorded manually (no inbox access by design).
+- If a Gmail call's outcome is unknown, the row is held and you must check Gmail Drafts yourself (set *Draft Created*, or clear the *Gmail Draft ID* to retry). This is deliberate: guessing could create duplicates.
+- Statuses pasted over several cells can't be validated by the edit trigger. They are ignored for drafting (no approval record), but the cells keep whatever was pasted.
+- Only the cells a run changes are written. A user editing the *same* cell while a run is writing it can still lose that edit.
+- Dry run makes no Gmail calls, but it writes previews (recipient, subject, body excerpt) to *Logs* and *Run History*.
+- Redaction catches email addresses, phone numbers and the prospect's own contact name in free text. Other personal details (e.g. someone else's name) aren't detected; review prompts before pasting.
 - Follow-up drafts are new messages, not replies in the original thread.
 - The claim detector is a heuristic: it catches figures, funding, congratulations and "recent X" claims, but it can't verify every sentence. That's why a human approves every email.
 - Apps Script quotas apply (6-minute executions; Gmail API rate limits). The defaults keep runs well inside them.
@@ -181,7 +188,7 @@ docs/           Setup, architecture, design review, testing, troubleshooting, pr
 
 ## Documentation
 
-[Setup](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md) · [Design review & MVP scope](docs/DESIGN_REVIEW.md) · [Testing](docs/TESTING.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Privacy & security](docs/PRIVACY_AND_SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Recording a demo video](docs/DEMO_VIDEO.md) · [Portfolio copy](docs/PORTFOLIO.md) · [AI prompt template](prompts/ai-enrichment-prompt.md)
+[Changelog & review fixes](CHANGELOG.md) · [Setup](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md) · [Design review & MVP scope](docs/DESIGN_REVIEW.md) · [Testing](docs/TESTING.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Privacy & security](docs/PRIVACY_AND_SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Recording a demo video](docs/DEMO_VIDEO.md) · [Portfolio copy](docs/PORTFOLIO.md) · [AI prompt template](prompts/ai-enrichment-prompt.md)
 
 ## License
 

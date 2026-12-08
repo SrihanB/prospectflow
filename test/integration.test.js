@@ -26,6 +26,16 @@ function pipelineRecords(ctx) {
 function byCompany(ctx, name) { return pipelineRecords(ctx).find(r => r.companyName === name); }
 function setConfig(ctx, key, value) { ctx.run(`ConfigService.setValue(SpreadsheetApp.getActiveSpreadsheet(), '${key}', '${value}')`); }
 function ss(ctx) { return 'SpreadsheetApp.getActiveSpreadsheet()'; }
+/** Live draft run exactly as the menu does it: preview -> (user confirms) -> run with that plan's fingerprint. */
+function liveDrafts(ctx) {
+  const fp = ctx.run(`previewLiveDraftPlan_(${ss()}).fingerprint`);
+  return ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true, planFingerprint: '${fp}' })`);
+}
+function setCell(ctx, rec, key, value) {
+  const col = ctx.run(`Table.open(${ss()}.getSheetByName(SHEETS.PIPELINE), PIPELINE_SCHEMA).columnOf('${key}')`);
+  ctx.ss.getSheetByName('Pipeline').getRange(rec._row, col).setValue(value);
+  return col;
+}
 
 /** Runs the demo up to (and including) approval. */
 function throughApproval(ctx) {
@@ -253,33 +263,41 @@ test('drafts: live mode requires DRY_RUN=FALSE and confirmation; synthetic block
   assert.throws(() => ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true })`), /DRY_RUN is TRUE/);
   setConfig(ctx, 'DRY_RUN', 'FALSE');
   assert.throws(() => ctx.run(`createDrafts_(${ss()}, { live: true })`), /confirmation/);
-  const res = ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true })`);
+  assert.throws(() => ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true })`), /confirmation/, 'plan fingerprint required');
+  const res = liveDrafts(ctx);
   assert.strictEqual(res.created, 0);
   assert.ok(res.items.every(i => /Synthetic record/.test(i.reason)));
   assert.strictEqual(ctx.state.drafts.length, 0);
 });
 
-test('drafts: live creation records IDs, never duplicates, and tracks failures', () => {
+test('drafts: live creation records IDs, holds failures for reconciliation, never duplicates', () => {
   const ctx = fresh();
   throughApproval(ctx);
   setConfig(ctx, 'DRY_RUN', 'FALSE');
   setConfig(ctx, 'ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC', 'TRUE');
   ctx.state.gmailFailFor.add('Maya Chen <maya@brightloop.example>');
-  const res = ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true })`);
+  const res = liveDrafts(ctx);
   assert.strictEqual(res.created, 9);
   assert.strictEqual(res.failed, 1);
-  const maya = byCompany(ctx, 'BrightLoop Analytics');
-  assert.strictEqual(maya.status, 'Approved', 'failed draft leaves prospect approved for retry');
+  let maya = byCompany(ctx, 'BrightLoop Analytics');
+  assert.strictEqual(maya.status, 'Approved');
+  assert.ok(maya.draftId.startsWith('UNCERTAIN:'), 'error from Gmail = unknown outcome, row held');
   assert.match(maya.lastError, /simulated API failure/);
   const drafted = pipelineRecords(ctx).filter(r => r.status === 'Draft Created');
   assert.strictEqual(drafted.length, 9);
-  drafted.forEach(r => { assert.ok(r.draftId.startsWith('r-mock-')); assert.strictEqual(r.draftStage, 'initial'); });
+  drafted.forEach(r => { assert.ok(r.draftId.startsWith('r-mock-')); assert.strictEqual(r.draftStage, 'initial'); assert.strictEqual(r.lastError, ''); });
 
   ctx.state.gmailFailFor.clear();
-  const again = ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true })`);
-  assert.strictEqual(again.created, 1, 'only the previously failed draft is retried');
+  const held = liveDrafts(ctx);
+  assert.strictEqual(held.created, 0, 'held row is NOT retried automatically');
+  assert.match(held.items.find(i => i.company === 'BrightLoop Analytics').reason, /Held/);
+
+  // Reconciliation: the user checked Gmail, found no draft, and cleared the Gmail Draft ID cell.
+  setCell(ctx, maya, 'draftId', '');
+  const retry = liveDrafts(ctx);
+  assert.strictEqual(retry.created, 1, 'retried only after the user confirmed the draft does not exist');
   assert.strictEqual(ctx.state.drafts.length, 10, 'no duplicate drafts');
-  assert.strictEqual(ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true })`).created, 0);
+  assert.strictEqual(liveDrafts(ctx).created, 0);
 
   const mime = ctx.state.drafts[0].mime;
   assert.match(mime, /^To: .+ <.+@.+\.example>\r\n/);
@@ -295,7 +313,7 @@ test('pipeline: sent, follow-up, reply and conversion tracking with timestamps',
   throughApproval(ctx);
   setConfig(ctx, 'DRY_RUN', 'FALSE');
   setConfig(ctx, 'ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC', 'TRUE');
-  ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true })`);
+  liveDrafts(ctx);
   const g = byCompany(ctx, 'Gridnote');
   ctx.run(`transitionRows_(${ss()}, [${g._row}], STATUS.SENT, 'manual')`);
   let r = byCompany(ctx, 'Gridnote');
@@ -306,7 +324,7 @@ test('pipeline: sent, follow-up, reply and conversion tracking with timestamps',
   ctx.run(`Clock.freeze(new Date('${new Date(NOW.getTime() + 5 * 864e5).toISOString()}'))`);
   ctx.run(`refreshFollowUps_(${ss()})`);
   assert.strictEqual(byCompany(ctx, 'Gridnote').status, 'Follow-Up Due');
-  const res = ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true })`);
+  const res = liveDrafts(ctx);
   const fu = res.items.find(i => i.company === 'Gridnote');
   assert.strictEqual(fu.stage, 'follow_up_1');
   assert.strictEqual(fu.subject, 'Re: ' + r.emailSubject);
@@ -463,10 +481,161 @@ test('UI smoke: every menu item runs on a demo workspace without an unexpected e
     ctx.state.alerts.forEach(a => assert.ok(!/Unexpected error/.test(String(a[1])), h + ': ' + a[1]));
   });
   const tests = ctx.ss.getSheetByName('Test Results');
-  assert.ok(tests && /57 passed, 0 failed/.test(tests.getRange(tests.getLastRow(), 1).getValue()), 'in-sheet tests pass');
+  assert.ok(tests && /\d+ passed, 0 failed/.test(tests.getRange(tests.getLastRow(), 1).getValue()), 'in-sheet tests pass');
   assert.ok(ctx.state.dialogs.some(d => d.title.startsWith('AI batch B-')), 'prompt dialog opened');
   assert.ok(ctx.state.dialogs.some(d => d.title === 'Import AI results'), 'import dialog opened');
   assert.strictEqual(ctx.state.drafts.length, 0, 'DRY_RUN default: no drafts');
+});
+
+// ---------------------------------------------------------------- audit regressions
+test('regression #1: initialization keeps templates active (Google sets insertCheckboxes cells to false)', () => {
+  const ctx = fresh();
+  const active = () => JSON.parse(ctx.run(`JSON.stringify(TemplateRepo.load(${ss()}).filter(t => t.active).map(t => t.templateId))`));
+  assert.deepStrictEqual(active(), ['T-INITIAL', 'T-INITIAL-CRO', 'T-FOLLOW-1', 'T-FOLLOW-2']);
+  const tpl = ctx.ss.getSheetByName('Templates');
+  tpl.getRange(3, 4).setValue(false); // user deactivates T-INITIAL-CRO
+  ctx.run(`initializeWorkspace_(${ss()})`);
+  assert.deepStrictEqual(active(), ['T-INITIAL', 'T-FOLLOW-1', 'T-FOLLOW-2'], 're-initialization preserves user choices');
+  assert.ok(tpl.validations.some(v => v.rule.kind === 'validation' && v.rule.calls.some(c => c[0] === 'requireCheckbox')), 'checkbox UI via validation');
+});
+
+test('regression #2: Gmail creates the draft but the response is lost -> held, never duplicated', () => {
+  const ctx = fresh();
+  throughApproval(ctx);
+  setConfig(ctx, 'DRY_RUN', 'FALSE');
+  setConfig(ctx, 'ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC', 'TRUE');
+  const to = 'Maya Chen <maya@brightloop.example>';
+  ctx.state.gmailFailAfterCreateFor.add(to);
+  liveDrafts(ctx);
+  ctx.state.gmailFailAfterCreateFor.clear();
+  assert.strictEqual(ctx.state.drafts.filter(d => d.to === to).length, 1, 'draft exists in Gmail');
+  const maya = byCompany(ctx, 'BrightLoop Analytics');
+  assert.ok(maya.draftId.startsWith('UNCERTAIN:'));
+  assert.match(maya.lastError, /outcome unknown/);
+  liveDrafts(ctx);
+  liveDrafts(ctx);
+  assert.strictEqual(ctx.state.drafts.filter(d => d.to === to).length, 1, 'retries never create a second draft');
+  // Reconciliation via the Status dropdown: the user found the draft in Gmail.
+  const pipe = ctx.ss.getSheetByName('Pipeline');
+  const statusCol = setCell(ctx, maya, 'status', 'Draft Created');
+  ctx.g.__edit = { range: pipe.getRange(maya._row, statusCol), value: 'Draft Created', oldValue: 'Approved' };
+  ctx.run('onEdit(this.__edit)');
+  const after = byCompany(ctx, 'BrightLoop Analytics');
+  assert.strictEqual(after.status, 'Draft Created');
+  assert.strictEqual(after.lastError, '');
+});
+
+test('regression #2: the uncertain marker is persisted and flushed BEFORE the Gmail call; flush precedes lock release', () => {
+  const ctx = fresh();
+  throughApproval(ctx);
+  setConfig(ctx, 'DRY_RUN', 'FALSE');
+  setConfig(ctx, 'ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC', 'TRUE');
+  const seen = [];
+  ctx.state.onGmailCreate = (to) => {
+    const r = pipelineRecords(ctx).find(x => x.contactEmail && to.includes('<' + x.contactEmail + '>'));
+    seen.push({ marker: r.draftId, flushedJustBefore: ctx.state.events[ctx.state.events.length - 1] === 'flush' });
+  };
+  ctx.state.events.length = 0;
+  liveDrafts(ctx);
+  assert.strictEqual(seen.length, 10);
+  seen.forEach(x => { assert.ok(x.marker.startsWith('UNCERTAIN:'), 'marker on sheet during call'); assert.ok(x.flushedJustBefore, 'flushed'); });
+  const ev = ctx.state.events;
+  ev.forEach((e, i) => { if (e === 'release') assert.strictEqual(ev[i - 1], 'flush', 'flush before every lock release'); });
+});
+
+test('regression #3: statuses pasted in bulk do not authorize drafts', () => {
+  const ctx = fresh();
+  throughApproval(ctx);
+  const pipe = ctx.ss.getSheetByName('Pipeline');
+  const dq = pipelineRecords(ctx).filter(r => r.status === 'Disqualified').slice(0, 2);
+  // Give them copy, then paste "Approved" over both Status cells at once.
+  dq.forEach(r => { setCell(ctx, r, 'emailSubject', 'Hello'); setCell(ctx, r, 'emailBody', 'Hi there, a clean email.'); });
+  const statusCol = setCell(ctx, dq[0], 'status', 'Approved');
+  setCell(ctx, dq[1], 'status', 'Approved');
+  if (dq[1]._row === dq[0]._row + 1) {
+    ctx.g.__edit = { range: pipe.getRange(dq[0]._row, statusCol, 2, 1), value: undefined, oldValue: undefined };
+    ctx.run('onEdit(this.__edit)');
+    assert.ok(ctx.ss.toasts.some(t => /do not count as approval/.test(t.msg)));
+  }
+  const plan = ctx.run(`createDrafts_(${ss()}, { live: false })`);
+  dq.forEach(r => {
+    const item = plan.items.find(i => i.prospectId === r.prospectId);
+    assert.strictEqual(item.action, 'skip');
+    assert.match(item.reason, /No approval record/);
+  });
+  const res = ctx.run(`transitionRows_(${ss()}, [${dq.map(r => r._row).join(',')}], STATUS.APPROVED, 'manual')`);
+  assert.strictEqual(res.changed, 0, 'cannot be re-approved in place either');
+});
+
+test('regression #6: approved email edited to "Hi [Your Name]," is blocked at draft time and at re-approval', () => {
+  const ctx = fresh();
+  throughApproval(ctx);
+  const r = byCompany(ctx, 'Fernway Commerce');
+  setCell(ctx, r, 'emailBody', 'Hi [Your Name],\n\nShort note.');
+  const item = ctx.run(`createDrafts_(${ss()}, { live: false })`).items.find(i => i.prospectId === r.prospectId);
+  assert.strictEqual(item.action, 'skip');
+  assert.match(item.reason, /changed after approval/);
+  const res = ctx.run(`transitionRows_(${ss()}, [${r._row}], STATUS.APPROVED, 'manual')`);
+  assert.match(res.rejected[0].reason, /BRACKET_PLACEHOLDER/);
+});
+
+test('regression #4: blank or misspelled DRY_RUN stops every action instead of enabling live mode', () => {
+  const ctx = fresh();
+  throughApproval(ctx);
+  ['', 'TRU'].forEach(v => {
+    setConfig(ctx, 'DRY_RUN', v);
+    assert.throws(() => ctx.run(`createDrafts_(${ss()}, { live: false })`), /DRY_RUN must be TRUE or FALSE/);
+    ctx.state.alerts.length = 0;
+    ctx.run('menuCreateDrafts()');
+    assert.match(String(ctx.state.alerts[0][1]), /DRY_RUN must be TRUE or FALSE/);
+  });
+  assert.strictEqual(ctx.state.drafts.length, 0);
+});
+
+test('regression #5: plan changed after confirmation -> nothing is created', () => {
+  const ctx = fresh();
+  throughApproval(ctx);
+  setConfig(ctx, 'DRY_RUN', 'FALSE');
+  setConfig(ctx, 'ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC', 'TRUE');
+  const fp = ctx.run(`previewLiveDraftPlan_(${ss()}).fingerprint`);
+  // While the confirmation dialog is open, a prospect is moved back (plan count changes).
+  const r = byCompany(ctx, 'Quillstack');
+  ctx.run(`transitionRows_(${ss()}, [${r._row}], STATUS.QUALIFIED, 'manual')`);
+  assert.throws(() => ctx.run(`createDrafts_(${ss()}, { live: true, confirmed: true, planFingerprint: '${fp}' })`), /plan changed/);
+  assert.strictEqual(ctx.state.drafts.length, 0);
+  assert.ok(pipelineRecords(ctx).every(x => !String(x.draftId).startsWith('UNCERTAIN')), 'no markers written');
+});
+
+test('regression #7: user formulas and concurrent edits to other cells survive application writes', () => {
+  const ctx = fresh();
+  const pipe = ctx.ss.getSheetByName('Pipeline');
+  const lastCol = pipe.getLastColumn();
+  pipe.insertColumnsAfter(pipe.getMaxColumns(), 1);
+  pipe.getRange(1, lastCol + 1).setValue('Days Since Import');
+  ctx.run(`loadDemoData_(${ss()}); importProspects_(${ss()});`);
+  pipe.getRange(3, lastCol + 1).setFormula('=TODAY()-S3');
+  const notesCol = ctx.run(`Table.open(${ss()}.getSheetByName(SHEETS.PIPELINE), PIPELINE_SCHEMA).columnOf('notes')`);
+  pipe.getRange(3, notesCol).setFormula('=IF(D3>50,"hot","")');
+  ctx.run(`qualifyProspects_(${ss()})`);
+  assert.strictEqual(pipe.getRange(3, lastCol + 1).getFormulas()[0][0], '=TODAY()-S3', 'user-column formula preserved');
+  assert.strictEqual(pipe.getRange(3, notesCol).getFormulas()[0][0], '=IF(D3>50,"hot","")', 'formula in untouched app column preserved');
+  // Concurrent edit: a user changes Notes between the run's read and its write.
+  ctx.run(`(function(){ const t = Table.open(${ss()}.getSheetByName(SHEETS.PIPELINE), PIPELINE_SCHEMA); const r = t.records()[3];
+    ${ss()}.getSheetByName(SHEETS.PIPELINE).getRange(r._row, t.columnOf('notes')).setValue('typed during run');
+    t.update(r, { qualificationNotes: 'changed by run' }); t.commit(); })()`);
+  const rec = pipelineRecords(ctx)[3];
+  assert.strictEqual(rec.notes, 'typed during run');
+  assert.strictEqual(rec.qualificationNotes, 'changed by run');
+});
+
+test('regression #8: contact details in descriptions are redacted from the generated prompt', () => {
+  const ctx = fresh();
+  ctx.run(`loadDemoData_(${ss()}); importProspects_(${ss()}); qualifyProspects_(${ss()});`);
+  const r = byCompany(ctx, 'Gridnote');
+  setCell(ctx, r, 'description', 'Gridnote is a planner. Contact Hannah Weiss at hannah@gridnote.example or +1 512 555 0142.');
+  const res = ctx.run(`generateAiBatch_(${ss()})`);
+  ['Hannah Weiss', 'hannah@gridnote.example', '555 0142'].forEach(x => assert.ok(!res.prompt.includes(x), 'leaked ' + x));
+  assert.strictEqual(res.redactions, 3);
 });
 
 module.exports = { tests };

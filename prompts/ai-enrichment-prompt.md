@@ -48,7 +48,7 @@ Return ONLY valid JSON - no markdown code fences, no commentary before or after.
 
 | Design choice | Reason |
 |---|---|
-| Company data only; `{{first_name}}` placeholder | Personal data never leaves the spreadsheet; names are inserted locally |
+| Contact fields excluded; free text redacted; `{{first_name}}` placeholder | Contact names/emails aren't sent to the AI, and emails, phones and the contact's name are redacted from descriptions. Names are inserted locally. Other personal details in free text aren't detected, so review the prompt before pasting |
 | Closed list of services | Prevents the model recommending things you don't sell (also enforced: `SERVICE_NOT_OFFERED` flag) |
 | `verified_facts` vs `inferred_points` | Makes the evidence auditable in the Pipeline and in the preview dialog |
 | Explicit ban on figures, funding, congratulations | The most common hallucinations in sales email; also detected after the fact (`UNSUPPORTED_CLAIM`) |

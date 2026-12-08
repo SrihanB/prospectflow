@@ -2,7 +2,7 @@ Section,Setting,Value,Description
 Safety,DRY_RUN,TRUE,TRUE = drafts are only previewed and logged. Set to FALSE to create real Gmail drafts (you will still be asked to confirm). Emails are NEVER sent automatically.
 Safety,ALLOW_LIVE_DRAFTS_FOR_SYNTHETIC,FALSE,Live drafts are refused for rows whose Data Origin is Synthetic unless this is TRUE (useful only for recording a demo; reserved .example addresses cannot receive mail).
 Safety,DRAFT_BATCH_LIMIT,25,Maximum Gmail drafts created per run. Keeps runs well inside Apps Script time and Gmail quotas.
-Safety,MAX_RUNTIME_SECONDS,270,Long runs stop cleanly after this many seconds (Apps Script hard limit is 360). Re-run to continue; work is never duplicated.
+Safety,MAX_RUNTIME_SECONDS,270,"Long runs stop cleanly after this many seconds (Apps Script hard limit is 360). Re-run to continue: completed work is not repeated, and a Gmail draft that was in flight is held for you to check."
 Sender,SENDER_NAME,Alex Rivera,Your name as it should appear in emails.
 Sender,SENDER_TITLE,Partner,Your title.
 Sender,ORG_NAME,Northline Studio,Your organization (fictional default for the public demo).

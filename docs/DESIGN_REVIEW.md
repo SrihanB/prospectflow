@@ -20,7 +20,7 @@ Written before implementation, as requested: a critical look at the proposed arc
 | 5 | Rates from status counts | Funnel counted from **timestamps** ("ever reached") | A *Converted* prospect is no longer *Qualified* by status but must count as qualified. |
 | 6 | Status dropdown + menu actions | `onEdit` guard runs the **same rules** as the menu | Otherwise the dropdown becomes a way around every safeguard. |
 | 7 | "AI must not invent facts" (prompt rule) | Prompt rule **plus** a verifier: `verified_facts` vs `inferred_points`, unsupported-claim detector, auto-fallback to template | Prompt instructions reduce hallucinations but don't eliminate them. The importer has to check. |
-| 8 | Dry-run default | Dry-run default **plus** synthetic-data guard, confirmation with exact count, batch cap, per-stage idempotency | Defense in depth: several independent safeguards have to fail before a wrong draft appears. |
+| 8 | Dry-run default | Dry-run default **plus** synthetic-data guard, confirmation bound to the exact plan, approval fingerprint, batch cap, per-stage idempotency with a write-ahead marker | Defense in depth: several independent safeguards have to fail before a wrong draft appears. |
 | 9 | Dashboard formulas | Values computed in script on refresh, from one **tested** function | A single source of truth with unit tests, and a "data scope" filter that applies consistently. |
 
 ## Risks identified (and mitigations)
@@ -55,12 +55,16 @@ Written before implementation, as requested: a critical look at the proposed arc
 | Approval, dry-run/live drafts, duplicate prevention | Time-driven follow-up refresh |
 | State machine, follow-ups, manual outcome tracking | Multi-user assignment / owner column |
 | Dashboard, logs, run history | Looker Studio export |
-| Synthetic demo, 86 tests, CI | Add-on packaging / Marketplace publication |
+| Synthetic demo, 104 tests, CI | Add-on packaging / Marketplace publication |
 
 ## What best demonstrates relevant skills to employers
 
-1. **The safety and idempotency design**: least-privilege scopes, dry run, state machine, exactly-once drafts. This is what implementation and solutions roles worry about in production.
+1. **The safety and idempotency design**: narrow scopes, dry run, state machine with approval fingerprints, and a write-ahead marker that holds uncertain Gmail outcomes instead of retrying. This is what implementation and solutions roles worry about in production.
 2. **Validating AI output**: treating LLM output as untrusted input (schema validation, matching, claim checks, fallback). This is increasingly central to automation work.
 3. **Replaceable integration adapters**: shows you can design for an API you don't have yet.
 4. **Testing a platform that's hard to test**: strict fakes of Apps Script services, load-order testing, and CI that keeps sample files in sync with the code.
 5. **Honest measurement**: counts and timings from Run History; synthetic data labelled everywhere; no invented ROI.
+
+## Post-review addendum
+
+An independent review after v1.0.0 found eight issues, including two my original design missed outright: `insertCheckboxes()` resetting template switches (the mock didn't model Google's documented side effect), and the Gmail/Sheets transaction gap on an ambiguous API outcome. All are fixed with regression tests. See [CHANGELOG.md](../CHANGELOG.md) for each finding and how it was addressed.

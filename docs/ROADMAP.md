@@ -77,5 +77,8 @@ Then in `generateAiBatch_`, when `request.mode === 'sync'`, call `importAiResult
 - Sends, replies and conversions are recorded manually.
 - Follow-up drafts aren't threaded.
 - The unsupported-claim detector is heuristic (numbers, years, money, funding words, congratulations, "recent X"). It can't verify qualitative claims, which is why every email is human-approved.
-- Simple `onEdit` guard validates single-cell Status edits only (multi-cell pastes show a warning).
+- Simple `onEdit` guard validates single-cell Status edits only. Multi-cell pastes keep their values (with a warning), but can't produce drafts because they carry no approval record.
+- An unknown Gmail outcome needs manual reconciliation. Possible later improvement: look up drafts by a hidden header to resolve it automatically (`gmail.compose` permits reading drafts).
+- Only changed cells are written; a user editing the very same cell during a run can still lose that edit.
+- Free-text redaction covers email addresses, phone numbers and the prospect's contact name only.
 - Gmail API and Apps Script quotas apply. Defaults (25 drafts/run, 270 s budget) stay well inside them.

@@ -12,7 +12,7 @@
 | Load synthetic data | Synthetic demo data loaded. |
 | 1. Import & validate | 23 imported, 3 duplicates, 1 rejected, 1 skipped. |
 | 2. Rule-based qualification | 11 Qualified, 5 Disqualified, 7 Needs Review. |
-| 3. Generate AI batch prompt | 10 prospects in B-20260302-150000 (prompt 8171 chars, no names or emails) |
+| 3. Generate AI batch prompt | 10 prospects in B-20260302-150000 (prompt 8171 chars; contact fields excluded, 0 free-text redaction(s)) |
 | 4a. Import malformed AI response | Rejected as expected: The JSON appears to be cut off (no closing "}"). Ask the AI to "continue" or use a smaller batch, then paste the complete JSON. |
 | 4b. Import sample AI response | 9 accepted (2 flagged for review), 2 rejected, 0 already imported. |
 | 4c. Re-import same response (idempotency) | 0 accepted, 9 skipped as already imported, 2 rejected. |

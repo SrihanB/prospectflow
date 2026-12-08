@@ -9,7 +9,7 @@
 
 const APP = Object.freeze({
   NAME: 'ProspectFlow',
-  VERSION: '1.0.0',
+  VERSION: '1.1.0',
   MENU_TITLE: 'ProspectFlow',
 });
 
@@ -115,6 +115,7 @@ const PIPELINE_SCHEMA = Object.freeze([
   ['enrichedAt', 'Enriched At', 'system'],
   ['outreachGeneratedAt', 'Outreach Generated At', 'system'],
   ['approvedAt', 'Approved At', 'system'],
+  ['approvalFingerprint', 'Approval Fingerprint', 'system'],
   ['draftCreatedAt', 'Draft Created At', 'system'],
   ['draftMessageId', 'Gmail Message ID', 'system'],
   ['firstSentAt', 'First Sent At', 'system'],
@@ -215,6 +216,13 @@ const TEST_RESULT_SCHEMA = Object.freeze([
   ['durationMs', 'Duration (ms)'],
   ['message', 'Message'],
 ]);
+
+/**
+ * Written to "Gmail Draft ID" BEFORE the Gmail API call and replaced by the real ID after it.
+ * If it is still present afterwards, the outcome is unknown (error, lost response or the
+ * execution was killed) and the row is held for manual reconciliation instead of retried.
+ */
+const DRAFT_UNCERTAIN_PREFIX = 'UNCERTAIN:';
 
 /** Draft stages. Stage n of the sequence is "follow_up_n". */
 const DRAFT_STAGE = Object.freeze({ INITIAL: 'initial', FOLLOW_UP_PREFIX: 'follow_up_' });

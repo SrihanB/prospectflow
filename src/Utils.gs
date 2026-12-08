@@ -186,6 +186,21 @@ const Util = {
     return (Math.round((numerator / denominator) * 1000) / 10) + '%';
   },
 
+  /** 'Real' | 'Synthetic' for recognized values (any case), '' for blank, null for anything else. */
+  normalizeOrigin: function (v) {
+    const s = Util.slug(v);
+    if (!s) return '';
+    if (s === 'real') return DATA_ORIGIN.REAL;
+    if (s === 'synthetic') return DATA_ORIGIN.SYNTHETIC;
+    return null;
+  },
+
+  /** Hex SHA-256 of a string (Utilities.computeDigest returns signed bytes). */
+  sha256Hex: function (s) {
+    const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8);
+    return bytes.map(function (b) { return ((b + 256) % 256).toString(16).padStart(2, '0'); }).join('');
+  },
+
   safeJson: function (obj) {
     try { return JSON.stringify(obj); } catch (e) { return String(obj); }
   },

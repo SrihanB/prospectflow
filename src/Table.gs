@@ -6,11 +6,10 @@
  *  - Columns are located by HEADER TEXT, not position, so users can reorder or add columns.
  *  - One bulk read per table (getValues on the whole data range). Apps Script calls are slow
  *    (tens of ms each); reading cell-by-cell would not scale past a few hundred rows.
- *  - Writes are buffered. commit() writes only dirty rows, grouped into contiguous blocks,
- *    so a run that changes 3 rows does not rewrite 3,000 - and user edits to untouched rows
- *    made during a run are never clobbered.
- *  - Columns not in the schema (user-added) are preserved because rows are written back
- *    from their original value arrays.
+ *  - Writes are buffered. commit() writes only the application cells that actually changed,
+ *    grouped into rectangles, so a run that changes 3 rows does not rewrite 3,000, and
+ *    user formulas, user-added columns and cells edited by a user during a run are never
+ *    overwritten. (A user editing the very same cell during a run can still lose that edit.)
  */
 
 /**
@@ -164,19 +163,60 @@ function cellSafe_(v) {
   return v;
 }
 
-/** Writes dirty rows (contiguous blocks) then appended rows (one block). Returns rows written. */
+/** True when a value read from the sheet and an in-memory value are the same cell content. */
+function sameCell_(a, b) {
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+  }
+  const na = (a === null || a === undefined) ? '' : a;
+  const nb = (b === null || b === undefined) ? '' : b;
+  return na === nb || (typeof na !== typeof nb && String(na) === String(nb));
+}
+
+/** Schema cells of an existing row whose value changed since it was read: [{idx, value}]. */
+TableInstance_.prototype._changedCells = function (rec) {
+  const out = [];
+  const self = this;
+  this.schema.forEach(function (col) {
+    const idx = self.colIndexByKey[col[0]];
+    if (idx === undefined) return;
+    if (!sameCell_(rec._values[idx], rec[col[0]])) out.push({ idx: idx, value: rec[col[0]] });
+  });
+  return out.sort(function (a, b) { return a.idx - b.idx; });
+};
+
+/**
+ * Writes ONLY the application cells that changed (grouped into rectangles: consecutive rows
+ * with the same changed columns, split into contiguous column runs), then appends new rows in
+ * one block. Untouched cells - user formulas, user columns, cells a user edited while the run
+ * was in progress - are never rewritten. Returns rows written.
+ */
 TableInstance_.prototype.commit = function () {
   let written = 0;
   const self = this;
-  const dirty = this._dirty.filter(function (r) { return r._row; }).sort(function (a, b) { return a._row - b._row; });
+  const changes = this._dirty.filter(function (r) { return r._row; })
+    .sort(function (a, b) { return a._row - b._row; })
+    .map(function (r) { return { rec: r, cells: self._changedCells(r) }; })
+    .filter(function (c) { return c.cells.length; });
+  const sig = function (c) { return c.cells.map(function (x) { return x.idx; }).join(','); };
   let i = 0;
-  while (i < dirty.length) {
+  while (i < changes.length) {
     let j = i;
-    while (j + 1 < dirty.length && dirty[j + 1]._row === dirty[j]._row + 1) j++;
-    const block = dirty.slice(i, j + 1).map(function (r) { return self._toRow(r); });
-    this.sheet.getRange(dirty[i]._row, 1, block.length, this.width).setValues(block);
-    dirty.slice(i, j + 1).forEach(function (r, k) { r._values = block[k]; });
-    written += block.length;
+    while (j + 1 < changes.length && changes[j + 1].rec._row === changes[j].rec._row + 1 && sig(changes[j + 1]) === sig(changes[i])) j++;
+    const group = changes.slice(i, j + 1);
+    const idxs = group[0].cells.map(function (x) { return x.idx; });
+    let k = 0;
+    while (k < idxs.length) {
+      let m = k;
+      while (m + 1 < idxs.length && idxs[m + 1] === idxs[m] + 1) m++;
+      const block = group.map(function (g) {
+        return g.cells.slice(k, m + 1).map(function (x) { return cellSafe_(x.value === null || x.value === undefined ? '' : x.value); });
+      });
+      this.sheet.getRange(group[0].rec._row, idxs[k] + 1, block.length, m - k + 1).setValues(block);
+      k = m + 1;
+    }
+    group.forEach(function (g) { g.cells.forEach(function (x) { g.rec._values[x.idx] = x.value; }); });
+    written += group.length;
     i = j + 1;
   }
   if (this._pending.length) {
@@ -184,7 +224,7 @@ TableInstance_.prototype.commit = function () {
     const rows = this._pending.map(function (r) { return self._toRow(r); });
     ensureSheetSize_(this.sheet, start + rows.length - 1, this.width);
     this.sheet.getRange(start, 1, rows.length, this.width).setValues(rows);
-    this._pending.forEach(function (r, k) { r._row = start + k; r._values = rows[k]; });
+    this._pending.forEach(function (r, k2) { r._row = start + k2; r._values = rows[k2]; });
     written += rows.length;
   }
   this._dirty = [];

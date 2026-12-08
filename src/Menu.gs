@@ -127,7 +127,7 @@ function menuGenerateAiPrompt() {
       (res.pendingElsewhere ? '\n\n' + res.pendingElsewhere + ' prospect(s) are already Awaiting AI Enrichment. Use Pipeline > Show Latest AI Prompt to copy that prompt again.' : ''), ui_().ButtonSet.OK);
     return;
   }
-  showDialog_('PromptDialog', 'AI batch ' + res.batchId, { batchId: res.batchId, count: res.count, prompt: res.prompt }, 900, 640);
+  showDialog_('PromptDialog', 'AI batch ' + res.batchId, { batchId: res.batchId, count: res.count, prompt: res.prompt, redactions: res.redactions }, 900, 640);
 }
 
 function menuShowLatestPrompt() {
@@ -243,15 +243,15 @@ function menuCreateDrafts() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let cfg;
   try { cfg = ConfigService.load(ss); } catch (e) { showError_('Create Gmail Drafts', e); return; }
-  if (cfg.DRY_RUN) { menuPreviewDrafts(); return; }
-  let count = 0;
-  try {
-    const plan = DraftPlanner.plan(Table.open(ss.getSheetByName(SHEETS.PIPELINE), PIPELINE_SCHEMA).records(), cfg, TemplateRepo.load(ss), { live: true });
-    count = plan.filter(function (p) { return p.action === 'create'; }).length;
-  } catch (e) { showError_('Create Gmail Drafts', e); return; }
-  if (!count) { menuPreviewDrafts(); return; }
-  if (!confirm_('Create Gmail drafts', 'Create ' + count + ' REAL draft(s) in your Gmail account?\n\nDrafts are NOT sent. You review and send each one yourself from Gmail.')) return;
-  const res = runUiAction_('Create Gmail Drafts', function (s) { return createDrafts_(s, { live: true, confirmed: true }); });
+  if (cfg.DRY_RUN !== false) { menuPreviewDrafts(); return; }
+  let preview;
+  try { preview = previewLiveDraftPlan_(ss); } catch (e) { showError_('Create Gmail Drafts', e); return; }
+  if (!preview.count) { menuPreviewDrafts(); return; }
+  if (!confirm_('Create Gmail drafts', 'Create ' + preview.count + ' REAL draft(s) in your Gmail account?\n\nDrafts are NOT sent. You review and send each one yourself from Gmail.\n' +
+    'If anything in the plan changes before it runs, nothing is created and you will be asked again.')) return;
+  const res = runUiAction_('Create Gmail Drafts', function (s) {
+    return createDrafts_(s, { live: true, confirmed: true, planFingerprint: preview.fingerprint });
+  });
   if (res) showReport_('Gmail drafts', draftReport_(res));
 }
 

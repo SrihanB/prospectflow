@@ -158,7 +158,10 @@ function setupTemplatesSheet_(ss) {
   const rows = sheet.getLastRow();
   if (rows > 1) {
     sheet.getRange(2, 1, rows - 1, TEMPLATE_SCHEMA.length).setWrap(true).setVerticalAlignment('top');
-    sheet.getRange(2, table.columnOf('active'), rows - 1, 1).insertCheckboxes();
+    // NOT insertCheckboxes(): Google documents that it sets every cell to false, which would
+    // deactivate all templates. Checkbox data validation renders the same UI and keeps values.
+    sheet.getRange(2, table.columnOf('active'), rows - 1, 1)
+      .setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
   }
   sheet.getRange(1, table.columnOf('body')).setNote('Placeholders: {{first_name}} {{company_name}} {{industry}} {{city}} {{location_phrase}} {{service}} {{service_lower}} ' +
     '{{personalization_line}} {{sender_name}} {{sender_title}} {{org_name}} {{org_description}} {{cta}} {{signature}} {{original_subject}}. ' +
@@ -188,7 +191,7 @@ function startHereContent_() {
     ['1. Paste your Apollo export (with its header row) into "Raw Imports" starting at cell E1, then ProspectFlow > 1. Import & Validate Prospects.', 'text'],
     ['2. ProspectFlow > 2. Run Lead Qualification. Adjust your ideal customer profile and scoring on the "Config" sheet.', 'text'],
     ['3. Review "Needs Review" rows on the Pipeline. Fix data, then Pipeline > Re-qualify Selected Rows, or set the Status manually.', 'text'],
-    ['4. ProspectFlow > 3. Generate AI Batch Prompt. Copy it into Claude or ChatGPT. (Contact names and emails are never included.)', 'text'],
+    ['4. ProspectFlow > 3. Generate AI Batch Prompt. Review it, then copy it into Claude or ChatGPT. (Contact name/email fields are excluded and contact details are redacted from descriptions.)', 'text'],
     ['5. ProspectFlow > 4. Import AI Results. Paste the JSON reply. Invalid or unmatched results are rejected; risky claims are flagged.', 'text'],
     ['6. ProspectFlow > 5. Generate Outreach. Uses the AI draft when it is reliable, otherwise your template. Skip steps 4-5 to work fully without AI.', 'text'],
     ['7. Review emails (6. Preview Outreach), edit if needed, then select rows and 7. Approve Selected Prospects.', 'text'],
@@ -197,9 +200,10 @@ function startHereContent_() {
     ['10. Pipeline > Refresh Follow-Ups marks prospects whose follow-up date has arrived; step 8 then drafts the follow-up.', 'text'],
     ['', ''],
     ['Safety rules built in', 'h'],
-    ['- Never sends email. Drafts only, only for Approved prospects, at most one per prospect per sequence step.', 'text'],
-    ['- Dry run by default; live drafts require DRY_RUN = FALSE plus a confirmation. Synthetic demo rows are blocked from live drafts.', 'text'],
-    ['- Uses the narrow gmail.compose permission (cannot read your inbox). No external APIs, no paid services.', 'text'],
+    ['- No code path sends email. Drafts are created only for prospects approved through the menu, for the exact copy that was approved.', 'text'],
+    ['- Dry run by default (no Gmail calls; it still writes previews to Logs). Live drafts need DRY_RUN = FALSE and confirmation of the exact plan. Synthetic demo rows are blocked.', 'text'],
+    ['- If a Gmail call has an unknown outcome, the row is held (Gmail Draft ID = UNCERTAIN:...) instead of retried. Check Gmail Drafts, then set Draft Created or clear the ID.', 'text'],
+    ['- Uses the gmail.compose permission (manage drafts and send; no inbox reading). No external APIs, no paid services.', 'text'],
     ['- Status changes follow explicit rules; invalid dropdown changes are reverted. Every action is logged in "Logs" and "Run History".', 'text'],
     ['', ''],
     ['Tabs', 'h'],

@@ -19,7 +19,7 @@ function defaultConfigDefinitions_() {
     { section: 'Safety', key: 'DRAFT_BATCH_LIMIT', type: 'int', value: '25',
       description: 'Maximum Gmail drafts created per run. Keeps runs well inside Apps Script time and Gmail quotas.' },
     { section: 'Safety', key: 'MAX_RUNTIME_SECONDS', type: 'int', value: '270',
-      description: 'Long runs stop cleanly after this many seconds (Apps Script hard limit is 360). Re-run to continue; work is never duplicated.' },
+      description: 'Long runs stop cleanly after this many seconds (Apps Script hard limit is 360). Re-run to continue: completed work is not repeated, and a Gmail draft that was in flight is held for you to check.' },
 
     // ---- Sender identity ----
     { section: 'Sender', key: 'SENDER_NAME', type: 'string', value: 'Alex Rivera',
@@ -124,7 +124,12 @@ const ConfigService = {
   parseValue: function (type, raw) {
     const s = (raw instanceof Date) ? raw.toISOString() : (raw === null || raw === undefined ? '' : String(raw));
     switch (type) {
-      case 'bool': return /^(true|yes|y|1|on)$/i.test(s.trim());
+      // Strict: anything that is not clearly true/false is null and fails validation, so a
+      // typo or blank in a safety switch (e.g. DRY_RUN) can never silently mean FALSE.
+      case 'bool':
+        if (/^(true|yes|y|1|on)$/i.test(s.trim())) return true;
+        if (/^(false|no|n|0|off)$/i.test(s.trim())) return false;
+        return null;
       case 'int': return s.trim() === '' ? null : Util.toInt(s, null);
       case 'number': { if (s.trim() === '') return null; const n = Number(s); return isNaN(n) ? null : n; }
       case 'list': return Util.splitList(s);
@@ -158,6 +163,9 @@ const ConfigService = {
   /** Returns a list of human-readable problems. An empty list means the config is usable. */
   validate: function (cfg) {
     const errors = [];
+    defaultConfigDefinitions_().filter(function (d) { return d.type === 'bool'; }).forEach(function (d) {
+      if (cfg[d.key] !== true && cfg[d.key] !== false) errors.push(d.key + ' must be TRUE or FALSE.');
+    });
     const num = function (k) { return typeof cfg[k] === 'number' && isFinite(cfg[k]); };
     ['WEIGHT_LOCATION', 'WEIGHT_SIZE', 'WEIGHT_INDUSTRY', 'WEIGHT_FUNDING', 'WEIGHT_TITLE'].forEach(function (k) {
       if (!num(k) || cfg[k] < 0) errors.push(k + ' must be a number >= 0.');
@@ -185,7 +193,7 @@ const ConfigService = {
     const intervals = ConfigService.followUpIntervals(cfg);
     if (intervals === null) errors.push('FOLLOW_UP_INTERVAL_DAYS must be positive whole numbers, e.g. "4, 7".');
     if (cfg.SERVICES.length === 0) errors.push('SERVICES must list at least one service.');
-    if ([DATA_ORIGIN.REAL, DATA_ORIGIN.SYNTHETIC].indexOf(cfg.DEFAULT_DATA_ORIGIN) === -1) {
+    if ([DATA_ORIGIN.REAL, DATA_ORIGIN.SYNTHETIC].indexOf(Util.normalizeOrigin(cfg.DEFAULT_DATA_ORIGIN)) === -1) {
       errors.push('DEFAULT_DATA_ORIGIN must be Real or Synthetic.');
     }
     return errors;
