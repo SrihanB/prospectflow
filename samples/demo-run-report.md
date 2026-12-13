@@ -29,7 +29,7 @@
 | P-0013 | Rejected | "qualification_score" must be a number 0-100 (got "very high"). |
 | P-0999 | Rejected | No prospect with ID P-0999 exists. |
 | P-0018 | Enriched, flagged | UNSUPPORTED_CLAIM: mentions "$8M", which is not in the supplied data; congratulates the prospect on something - verify it is real |
-| P-0025 | Enriched, flagged | LOW_CONFIDENCE: AI confidence is low SCORE_DIVERGENCE: AI score 55 vs rule score 100 |
+| P-0025 | Enriched, flagged | LOW_CONFIDENCE: AI confidence is low; SCORE_DIVERGENCE: AI score 55 vs rule score 100 |
 
 ## Plan
 

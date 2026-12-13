@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.2 (2026-12-13): fixes from the first real Google Apps Script run
+
+Found while running the synthetic demo in a real Google Sheet (validation suite: 68/68 passed in Apps Script; full demo matched the expected outcomes exactly).
+
+- **Config value converted to a date.** Sheets auto-converted the default `FOLLOW_UP_INTERVAL_DAYS` value `4, 7` into a date, so validation (correctly) refused to run. *Initialize Workspace* now formats the Config *Value* column as plain text before writing defaults, and the error message explains how to repair an existing sheet. The Node mock doesn't emulate Sheets' input parsing, so this could only surface in Google.
+- **Very tall Pipeline rows.** Multi-line email bodies made rows grow. Pipeline rows now have a fixed height (`setRowHeightsForced`).
+- **AI Flags readability.** The informational "AI noted missing info" note was written to *AI Flags* on every enriched row, burying real warnings. It now appears only in *AI Missing Info*; *AI Flags* lists review flags only (e.g. unsupported claim, low confidence).
+- **Flag separator.** Multiple reasons in the demo report, import dialog and logs are now separated by "; ".
+- **Dashboard "Processing errors" counted rejected AI input.** The demo's intentionally malformed or invalid AI results were logged as ERROR, so the card showed errors after a clean run. Rejected inputs are now logged as WARN (still visible in Logs and as "Failed" in Run History); ERROR is reserved for real failures.
+- **Dashboard charts plotted their header row** ("Status"/"Stage" appeared as categories). Charts now use data rows only. The activity table header "Records processed" is shortened to "Records" so it fits.
+
+109 tests pass.
+
 ## 1.1.1 (2026-12-08): fixes from the verification pass
 
 | Issue | Fix | Regression tests |

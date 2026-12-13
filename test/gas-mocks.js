@@ -28,7 +28,7 @@ const RANGE_FORMAT_METHODS = [
 const SHEET_FORMAT_METHODS = [
   'setFrozenRows', 'setFrozenColumns', 'setColumnWidth', 'setColumnWidths', 'setRowHeight', 'setRowHeights',
   'hideColumns', 'showColumns', 'setTabColor', 'setHiddenGridlines', 'autoResizeColumns', 'clearFormats',
-  'clearConditionalFormatRules', 'activate',
+  'clearConditionalFormatRules', 'activate', 'setRowHeightsForced',
 ];
 
 function colToLetters(n) {

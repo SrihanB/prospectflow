@@ -673,4 +673,15 @@ test('verification regression: changed follow-up recipient -> re-approve via men
   assert.strictEqual(item.to, 'priya.n@lumenledger.example');
 });
 
+test('dashboard: demo rejections are warnings, not processing errors; charts exclude header rows', () => {
+  const ctx = fresh({ init: false });
+  ctx.run(`runFullDemo_(${ss()})`);
+  const m = ctx.run(`refreshDashboard_(${ss()})`);
+  assert.strictEqual(m.logErrors, 0, 'intentional bad AI inputs must not count as processing errors');
+  const warns = ctx.run(`Table.open(${ss()}.getSheetByName(SHEETS.LOGS), LOG_SCHEMA).records().filter(l => l.level === 'WARN' && /rejected/.test(l.message)).length`);
+  assert.ok(warns >= 3, 'rejections still logged as warnings');
+  const charts = ctx.ss.getSheetByName('Dashboard').getCharts();
+  assert.deepStrictEqual(charts.map(c => c.spec.ranges[0]), ['B20:C33', 'E20:F28']);
+});
+
 module.exports = { tests };

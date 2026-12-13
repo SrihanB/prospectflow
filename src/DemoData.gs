@@ -418,9 +418,9 @@ function runFullDemo_(ss) {
 
   const totalMs = steps.reduce(function (a, s) { return a + s[1]; }, 0);
   const rejected = imp.outcomes.filter(function (o) { return o.action === 'reject'; })
-    .map(function (o) { return [o.prospectId || '(none)', 'Rejected', o.reasons.join(' ')]; });
+    .map(function (o) { return [o.prospectId || '(none)', 'Rejected', o.reasons.join('; ')]; });
   const flagged = imp.outcomes.filter(function (o) { return o.action === 'accept' && o.reasons.length; })
-    .map(function (o) { return [o.prospectId, 'Enriched, flagged', o.reasons.join(' ')]; });
+    .map(function (o) { return [o.prospectId, 'Enriched, flagged', o.reasons.join('; ')]; });
   const report = draftReport_(drafts);
   report.intro = 'Full workflow completed on synthetic data in ' + (totalMs < 1000 ? totalMs + ' ms' : (totalMs / 1000).toFixed(1) + ' s') +
     ' of measured processing time. ' + drafts.summary.summary;

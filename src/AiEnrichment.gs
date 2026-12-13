@@ -382,7 +382,9 @@ const AiEnrichment = {
     r.aiMissingInfo = (v.missing_information || []).join('\n');
     r.aiSubject = v.email_subject;
     r.aiBody = v.email_body;
-    r.aiFlags = Issues.format(flags);
+    // Informational notes (INCOMPLETE_INFO) are not written to AI Flags: the details already live in
+    // the AI Missing Info column, and listing them on every row buried the real warnings.
+    r.aiFlags = Issues.format(flags.filter(function (f) { return AI_INFO_FLAGS.indexOf(f.code) === -1; }));
     r.enrichedAt = now;
     return StatusMachine.apply(r, STATUS.ENRICHED, 'system', { now: now });
   },
@@ -489,7 +491,8 @@ function importAiResults_(ss, responseText) {
     const parsed = AiEnrichment.parseResponse(responseText);
     if (!parsed.ok) {
       run.count('failed');
-      run.error('AI', 'Response rejected: ' + parsed.error, '', { preview: Util.truncate(responseText, 300) });
+      // Rejected input is logged as WARN: it is a validation outcome, not a processing error.
+      run.warn('AI', 'Response rejected: ' + parsed.error, '', { preview: Util.truncate(responseText, 300) });
       const s = run.finish(ss, 'Rejected', parsed.error);
       return { ok: false, error: parsed.error, outcomes: [], summary: s };
     }
@@ -500,7 +503,7 @@ function importAiResults_(ss, responseText) {
     const rec = AiEnrichment.reconcile(parsed, pipeline.records(), batchesById, cfg);
     if (rec.fatal) {
       run.count('failed');
-      run.error('AI', rec.fatal);
+      run.warn('AI', rec.fatal);
       const s = run.finish(ss, 'Rejected', rec.fatal);
       return { ok: false, error: rec.fatal, outcomes: [], summary: s };
     }
@@ -532,12 +535,12 @@ function importAiResults_(ss, responseText) {
       }
       if (o.action === 'skip') {
         tally.skipped++; run.count('skipped');
-        run.info('AI', o.reasons.join(' '), o.prospectId);
+        run.info('AI', o.reasons.join('; '), o.prospectId);
         return;
       }
       tally.rejected++; run.count('failed');
       if (tb) tb.rejected++;
-      run.error('AI', 'Result #' + (o.index + 1) + ' rejected: ' + o.reasons.join(' '), o.prospectId);
+      run.warn('AI', 'Result #' + (o.index + 1) + ' rejected: ' + o.reasons.join('; '), o.prospectId);
     });
     pipeline.commit();
 

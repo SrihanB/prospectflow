@@ -178,7 +178,7 @@ function renderDashboard_(sheet, m, now) {
     ['Response rate', pct(m.responseRate), m.replied + ' of ' + m.sent + ' sent'],
     ['Conversions recorded', m.converted, 'recorded by the user'],
     ['Conversion rate', pct(m.conversionRate), m.converted + ' of ' + m.sent + ' sent'],
-    ['Processing errors', m.logErrors + m.rowErrors, m.logErrors + ' logged, ' + m.rowErrors + ' on rows'],
+    ['Processing errors', m.logErrors + m.rowErrors, m.logErrors + ' logged, ' + m.rowErrors + ' on rows (rejected inputs are warnings)'],
   ];
   cards.forEach(function (card, i) {
     const row = 5 + Math.floor(i / 4) * 4;
@@ -215,7 +215,7 @@ function renderDashboard_(sheet, m, now) {
   sheet.getRange(19, 8, 1, 5).setFontWeight('bold').setBackground(C.head);
 
   sectionHeader('B35', 'Automation activity (measured from Run History, all data)');
-  const act = [['Action', 'Runs', 'Records processed', 'Succeeded', 'Failed', 'Avg run (ms)', 'ms / record']];
+  const act = [['Action', 'Runs', 'Records', 'Succeeded', 'Failed', 'Avg run (ms)', 'ms / record']];
   m.activity.forEach(function (a) { act.push([a.action, a.runs, a.processed, a.succeeded, a.failed, a.avgMs, a.msPerRecord]); });
   if (act.length === 1) act.push(['No runs yet', '', '', '', '', '', '']);
   sheet.getRange(36, 2, act.length, 7).setValues(act);
@@ -223,13 +223,13 @@ function renderDashboard_(sheet, m, now) {
 
   // Native charts.
   const distChart = sheet.newChart().setChartType(Charts.ChartType.BAR)
-    .addRange(sheet.getRange(19, 2, dist.length, 2))
+    .addRange(sheet.getRange(20, 2, dist.length - 1, 2))
     .setPosition(36 + act.length + 2, 2, 0, 0)
     .setOption('title', 'Pipeline distribution').setOption('legend', { position: 'none' })
     .setOption('colors', ['#1d4ed8']).setOption('width', 520).setOption('height', 340).build();
   sheet.insertChart(distChart);
   const funnelChart = sheet.newChart().setChartType(Charts.ChartType.COLUMN)
-    .addRange(sheet.getRange(19, 5, funnel.length, 2))
+    .addRange(sheet.getRange(20, 5, funnel.length - 1, 2))
     .setPosition(36 + act.length + 2, 8, 0, 0)
     .setOption('title', 'Outreach funnel').setOption('legend', { position: 'none' })
     .setOption('colors', ['#0f766e']).setOption('width', 520).setOption('height', 340).build();

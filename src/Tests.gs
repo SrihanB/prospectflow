@@ -377,6 +377,8 @@ function testCases_() {
     A.eq(e.outcomes.filter(function (x) { return x.prospectId === 'P-0999'; })[0].action, 'reject');
     A.ok(Issues.hasAny(byCompany_(e.records, 'Gridnote').aiFlags, ['UNSUPPORTED_CLAIM']));
     A.ok(Issues.hasAny(byCompany_(e.records, 'Northbeam Payments').aiFlags, ['LOW_CONFIDENCE']));
+    A.eq(byCompany_(e.records, 'BrightLoop Analytics').aiFlags, '', 'informational notes stay out of AI Flags');
+    A.ok(byCompany_(e.records, 'BrightLoop Analytics').aiMissingInfo.length > 0, 'missing info still recorded');
     A.eq(byCompany_(e.records, 'Ledgerly').status, STATUS.AWAITING_AI, 'rejected result leaves prospect pending');
     A.eq(byCompany_(e.records, 'BrightLoop Analytics').status, STATUS.ENRICHED);
   });

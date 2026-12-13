@@ -191,7 +191,7 @@ const ConfigService = {
       errors.push('OUTREACH_MODE must be auto, template or ai.');
     }
     const intervals = ConfigService.followUpIntervals(cfg);
-    if (intervals === null) errors.push('FOLLOW_UP_INTERVAL_DAYS must be positive whole numbers, e.g. "4, 7".');
+    if (intervals === null) errors.push('FOLLOW_UP_INTERVAL_DAYS must be positive whole numbers, e.g. "4, 7". If the cell shows a date, Sheets converted it: select the cell, choose Format > Number > Plain text, and type 4, 7 again.');
     if (cfg.SERVICES.length === 0) errors.push('SERVICES must list at least one service.');
     if ([DATA_ORIGIN.REAL, DATA_ORIGIN.SYNTHETIC].indexOf(Util.normalizeOrigin(cfg.DEFAULT_DATA_ORIGIN)) === -1) {
       errors.push('DEFAULT_DATA_ORIGIN must be Real or Synthetic.');

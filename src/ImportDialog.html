@@ -61,7 +61,7 @@
         h += '<table><tr><th>#</th><th>Prospect</th><th>Outcome</th><th>Details</th></tr>';
         (r.outcomes || []).forEach(function (o) {
           h += '<tr><td>' + o.index + '</td><td>' + esc(o.prospectId) + '</td><td class="' + o.action + '">' + esc(o.action) +
-            '</td><td>' + esc((o.reasons || []).join(' ')) + '</td></tr>';
+            '</td><td>' + esc((o.reasons || []).join('; ')) + '</td></tr>';
         });
         h += '</table><div class="muted" style="margin-top:6px">Next: ProspectFlow &gt; 5. Generate Outreach.</div>';
       }

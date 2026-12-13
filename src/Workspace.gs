@@ -74,6 +74,8 @@ function setupPipelineSheet_(ss) {
   });
   if (maxRows > 1) {
     sheet.getRange(2, 1, maxRows - 1, table.width).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setVerticalAlignment('top');
+    // Fixed height: cells with line breaks (email bodies) otherwise make rows grow very tall.
+    sheet.setRowHeightsForced(2, maxRows - 1, 21);
     const statusCol = table.columnOf('status');
     const statusRange = sheet.getRange(2, statusCol, maxRows - 1, 1);
     statusRange.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS_ORDER.slice(), true)
@@ -123,6 +125,9 @@ function setupConfigSheet_(ss) {
   const sheet = getOrCreateSheet_(ss, SHEETS.CONFIG);
   ensureHeaders_(sheet, CONFIG_SCHEMA);
   const table = Table.open(sheet, CONFIG_SCHEMA);
+  // Plain-text Value column BEFORE writing defaults: otherwise Sheets auto-converts values such
+  // as "4, 7" (FOLLOW_UP_INTERVAL_DAYS) into a date. Found during the first real deployment.
+  if (sheet.getMaxRows() > 1) sheet.getRange(2, table.columnOf('value'), sheet.getMaxRows() - 1, 1).setNumberFormat('@');
   const existingKeys = table.records().map(function (r) { return Util.str(r.key); });
   const missing = defaultConfigDefinitions_().filter(function (d) { return existingKeys.indexOf(d.key) === -1; });
   table.append(missing.map(function (d) { return { section: d.section, key: d.key, value: d.value, description: d.description }; }));
