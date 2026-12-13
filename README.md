@@ -4,7 +4,7 @@
 
 ProspectFlow turns a spreadsheet into a small sales-operations application. It imports prospect lists, cleans and de-duplicates them, scores them against a configurable ideal customer profile, prepares batch prompts for Claude or ChatGPT, validates the AI's JSON response, generates personalized outreach, and creates Gmail **drafts** for human review. It never sends email on its own.
 
-![tests](https://github.com/YOUR-USERNAME/prospectflow/actions/workflows/test.yml/badge.svg)
+![tests](https://github.com/SrihanB/prospectflow/actions/workflows/test.yml/badge.svg)
 &nbsp;Zero dependencies · 108 automated tests · MIT licensed
 
 > **Context.** The workflow is modelled on manual startup outreach I did at Triton Trading Group (finding startups in Apollo, researching them, writing personalized emails, tracking replies). ProspectFlow is a **new, independent portfolio implementation** inspired by that experience. It was not built for or deployed at Triton Trading Group, and the repository contains no company or prospect data: every record in it is synthetic.
