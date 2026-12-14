@@ -5,7 +5,9 @@
 ProspectFlow turns a spreadsheet into a small sales-operations application. It imports prospect lists, cleans and de-duplicates them, scores them against a configurable ideal customer profile, prepares batch prompts for Claude or ChatGPT, validates the AI's JSON response, generates personalized outreach, and creates Gmail **drafts** for human review. It never sends email on its own.
 
 ![tests](https://github.com/SrihanB/prospectflow/actions/workflows/test.yml/badge.svg)
-&nbsp;Zero dependencies · 108 automated tests · MIT licensed
+&nbsp;Zero dependencies · 109 automated tests · MIT licensed · verified in Google Apps Script
+
+![ProspectFlow dashboard after the synthetic demo run in Google Sheets](docs/images/dashboard.png)
 
 > **Context.** The workflow is modelled on manual startup outreach I did at Triton Trading Group (finding startups in Apollo, researching them, writing personalized emails, tracking replies). ProspectFlow is a **new, independent portfolio implementation** inspired by that experience. It was not built for or deployed at Triton Trading Group, and the repository contains no company or prospect data: every record in it is synthetic.
 
@@ -108,14 +110,14 @@ Daily use:
 
 ## 6. Testing and reliability
 
-- **108 automated tests**, run in Node with `npm test` (no dependencies) and in CI on every push:
+- **109 automated tests**, run in Node with `npm test` (no dependencies) and in CI on every push:
   - **68 unit tests** in `src/Tests.gs`. The same file runs inside Google Sheets via **Run Validation Tests**.
-  - **39 integration tests** that run the real menu orchestrators against a strict in-memory fake of SpreadsheetApp, Gmail, LockService and HtmlService. The fake throws when Apps Script would (range shape mismatches, writes outside the grid, 50k-character cells, unknown method names) and reproduces documented side effects (e.g. `insertCheckboxes()` resets values to `false`; formulas vs values; flush/lock ordering; a Gmail call that creates a draft but loses the response).
+  - **40 integration tests** that run the real menu orchestrators against a strict in-memory fake of SpreadsheetApp, Gmail, LockService and HtmlService. The fake throws when Apps Script would (range shape mismatches, writes outside the grid, 50k-character cells, unknown method names) and reproduces documented side effects (e.g. `insertCheckboxes()` resets values to `false`; formulas vs values; flush/lock ordering; a Gmail call that creates a draft but loses the response).
   - **1 load-order test** that loads all source files in reverse order, because Apps Script doesn't guarantee file order.
 - Covered: ingestion, duplicate detection, qualification, AI parsing and matching, template personalization, draft planning and MIME encoding, status transitions, error handling, concurrency, timeouts, and repeated execution without duplicates. Every finding from an independent review has a regression test, and each was checked to fail when its fix is reverted ([CHANGELOG.md](CHANGELOG.md)). Matrix: **[docs/TESTING.md](docs/TESTING.md)**.
 - Every action writes structured logs (*Logs*) and a measured summary (*Run History*: duration, processed, succeeded, skipped, failed).
 
-> **Limitation:** the Node tests use fakes. They prove the logic, not Google's servers. Run the **Run Full Demo** and **Run Validation Tests** menu items in your own Google account once after installing.
+> The Node tests use fakes. They prove the logic, not Google's servers. That's why the project was also run in a real Google Sheet (see *Verified in Google Apps Script* below). Live Gmail draft creation has so far been verified only against the fake; dry-run planning was verified in Google.
 
 ## 7. Demonstration results (synthetic data)
 
@@ -143,6 +145,43 @@ From `samples/demo-run-report.md`, produced by the same `runFullDemo_()` functio
 | Record status and next follow-up date | 10+ edits | 1 menu action on selected rows; dates computed |
 
 **Measurable vs not measured.** ProspectFlow measures records processed, outcomes and run durations (Run History). It does **not** claim hours saved, response rates or conversions: in the demo, the only "sent" and "converted" figures come from two clearly labelled synthetic rows, and the dashboard shows a banner whenever synthetic data is included. Measure your own runs in Apps Script and report those numbers.
+
+## Verified in Google Apps Script
+
+Beyond the Node test suite, the project was deployed with `clasp` to a real Google Sheet and run end to end (December 2026):
+
+| Check | Result in Google |
+|---|---|
+| In-sheet validation suite (*Run Validation Tests*) | **68 passed, 0 failed** in 233 ms |
+| Full synthetic demo (*Run Full Demo*, dry run) | Every outcome matched the Node tests exactly: 23 imported / 3 duplicates / 1 rejected / 1 skipped; 11 qualified; 9 AI-enriched, 2 flagged, 2 rejected; 10 emails (7 AI, 3 template); 11 drafts planned, **0 created** |
+| End-to-end time | ~43 s including a 12 s demo-data reset; each workflow step took 0.3–3.6 s (*Run History*) |
+| Processing errors after a clean run | 0 (rejected AI inputs are logged as warnings) |
+
+The first real run also surfaced issues that no mock could catch, such as Sheets auto-converting the config value `4, 7` into a date. They're fixed and documented in [CHANGELOG.md](CHANGELOG.md) (1.1.2).
+
+### Screenshots
+
+**Rule-based qualification**: every decision is explained (Pipeline tab).
+![Pipeline with qualification scores and notes](docs/images/pipeline-qualification.png)
+
+**AI enrichment**: only results that need attention are flagged, here an invented "$8M" funding claim and a low-confidence result.
+![Pipeline AI columns with flags](docs/images/pipeline-ai.png)
+
+**AI response validation and the draft plan**: malformed or unknown results are rejected; flagged drafts fall back to the template; 11 drafts would be created in dry run.
+![Demo report: AI validation and draft plan](docs/images/demo-ai-validation-plan.png)
+
+**Generated drafts**: placeholders filled locally, signature appended, follow-up uses a reply-style subject.
+![Draft contents](docs/images/draft-contents.png)
+
+<details>
+<summary>More: demo steps, dashboard charts, Run History, in-sheet tests</summary>
+
+![Demo steps with measured timings](docs/images/demo-steps.png)
+![Dashboard activity table and charts](docs/images/dashboard-charts.png)
+![Run History](docs/images/run-history.png)
+![In-sheet validation tests](docs/images/validation-tests.png)
+
+</details>
 
 ## 8. Current manual integration steps
 
@@ -184,6 +223,7 @@ samples/        Synthetic CSV, AI prompt/response (valid + malformed), config/te
 prompts/        Reusable AI enrichment prompt template and guidance
 scripts/        generate-samples.js (keeps samples/ in sync with the code; checked in CI)
 docs/           Setup, architecture, design review, testing, troubleshooting, privacy, roadmap, demo video, portfolio copy
+docs/images/    Screenshots from the real Google Sheets run
 ```
 
 ## Documentation

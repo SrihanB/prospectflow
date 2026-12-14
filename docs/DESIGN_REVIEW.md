@@ -55,7 +55,7 @@ Written before implementation, as requested: a critical look at the proposed arc
 | Approval, dry-run/live drafts, duplicate prevention | Time-driven follow-up refresh |
 | State machine, follow-ups, manual outcome tracking | Multi-user assignment / owner column |
 | Dashboard, logs, run history | Looker Studio export |
-| Synthetic demo, 108 tests, CI | Add-on packaging / Marketplace publication |
+| Synthetic demo, 109 tests, CI | Add-on packaging / Marketplace publication |
 
 ## What best demonstrates relevant skills to employers
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Documentation (2026-12-14)
+- Added screenshots from the real Google Sheets run (`docs/images/`) and a *Verified in Google Apps Script* section to the README.
+- Added a regression test for the dashboard fixes (109 tests).
+
 ## 1.1.2 (2026-12-13): fixes from the first real Google Apps Script run
 
 Found while running the synthetic demo in a real Google Sheet (validation suite: 68/68 passed in Apps Script; full demo matched the expected outcomes exactly).

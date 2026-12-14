@@ -64,7 +64,7 @@ clasp login
 3. In the repository:
    ```bash
    cp .clasp.json.example .clasp.json     # paste your Script ID (this file is git-ignored)
-   npm test                               # optional: 108 local tests
+   npm test                               # optional: 109 local tests
    clasp push -f                          # uploads src/ incl. appsscript.json
    ```
 4. Continue with **A.4**.
