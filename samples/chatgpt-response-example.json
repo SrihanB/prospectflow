@@ -1,0 +1,311 @@
+{
+  "batch_id": "B-20261214-143541",
+  "results": [
+    {
+      "prospect_id": "P-0003",
+      "company_summary": "BrightLoop Analytics builds product analytics dashboards for mobile game studios. It is a New York-based SaaS company with 42 employees and Seed funding.",
+      "qualification_score": 95,
+      "qualification_rationale": "Strong ICP fit: SaaS industry, New York location, 42 employees within the 5-200 range, Seed funding stage, and a Co-Founder & CEO contact matching the target decision-maker titles.",
+      "potential_opportunity": "BrightLoop may benefit from a clearer marketing strategy that communicates the value of its analytics dashboards to mobile game studios.",
+      "recommended_service": "Marketing Strategy",
+      "outreach_angle": "Explore how clearer positioning around product analytics for mobile game studios could support BrightLoop's marketing strategy.",
+      "verified_facts": [
+        "BrightLoop builds product analytics dashboards for mobile game studios.",
+        "Its industry is SaaS.",
+        "Its headquarters are in New York, NY.",
+        "It has 42 employees.",
+        "Its funding stage is Seed.",
+        "The contact title is Co-Founder & CEO."
+      ],
+      "inferred_points": [
+        "Its specialized audience may benefit from focused marketing positioning.",
+        "A more clearly defined marketing strategy could help communicate its product's value."
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Current marketing strategy and positioning.",
+        "Primary customer acquisition channels.",
+        "Website performance and conversion data.",
+        "Specific marketing priorities."
+      ],
+      "email_subject": "Marketing strategy for BrightLoop",
+      "email_body": "Hi {{first_name}},\n\nI came across BrightLoop's focus on product analytics dashboards for mobile game studios. That is a specific audience, and there may be an opportunity to make the value of the product even clearer through focused marketing positioning.\n\nNorthline Studio helps early-stage startups with marketing strategy. I'd be interested in exploring whether that could be useful as BrightLoop continues developing its presence in this market.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0004",
+      "company_summary": "Fernway Commerce runs a direct-to-consumer marketplace for refurbished outdoor gear. It is an Austin-based e-commerce company with 18 employees and Pre-Seed funding.",
+      "qualification_score": 95,
+      "qualification_rationale": "Strong ICP fit: E-commerce industry, Austin location, 18 employees within the target range, Pre-Seed funding, and a Founder contact matching the decision-maker criteria.",
+      "potential_opportunity": "Fernway may benefit from conversion optimization that makes the refurbished gear marketplace easier for shoppers to navigate and evaluate.",
+      "recommended_service": "Conversion Optimization",
+      "outreach_angle": "Discuss how the shopping experience for refurbished outdoor gear could potentially be improved to support purchase decisions.",
+      "verified_facts": [
+        "Fernway runs a direct-to-consumer marketplace for refurbished outdoor gear.",
+        "Its industry is E-commerce.",
+        "Its headquarters are in Austin, TX.",
+        "It has 18 employees.",
+        "Its funding stage is Pre-Seed.",
+        "The contact title is Founder."
+      ],
+      "inferred_points": [
+        "Shoppers may benefit from a clearer path through the marketplace.",
+        "Conversion optimization could possibly improve how product information supports purchase decisions."
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Website conversion rate.",
+        "Shopping funnel performance.",
+        "Customer purchasing behavior.",
+        "Current website usability priorities."
+      ],
+      "email_subject": "The shopping experience at Fernway",
+      "email_body": "Hi {{first_name}},\n\nFernway's focus on refurbished outdoor gear makes for an interesting marketplace. Helping shoppers understand their options and move confidently through the buying process may be an area worth exploring.\n\nNorthline Studio works with early-stage startups on conversion optimization. We could look at whether there are opportunities to make the shopping journey clearer and more effective.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0006",
+      "company_summary": "Quillstack offers writing-feedback software for community colleges. It is a Boston-based EdTech company with 27 employees and Seed funding.",
+      "qualification_score": 95,
+      "qualification_rationale": "Strong ICP fit: EdTech industry, Boston location, 27 employees within the target range, Seed funding, and a Head of Growth contact matching the target decision-maker titles.",
+      "potential_opportunity": "Quillstack may benefit from a focused marketing strategy that explains its writing-feedback software and its relevance to community colleges.",
+      "recommended_service": "Marketing Strategy",
+      "outreach_angle": "Explore ways to sharpen Quillstack's marketing message around writing-feedback software for community colleges.",
+      "verified_facts": [
+        "Quillstack offers writing-feedback software for community colleges.",
+        "Its industry is EdTech.",
+        "Its headquarters are in Boston, MA.",
+        "It has 27 employees.",
+        "Its funding stage is Seed.",
+        "The contact title is Head of Growth."
+      ],
+      "inferred_points": [
+        "Its defined educational audience may benefit from targeted marketing messaging.",
+        "A focused marketing strategy could possibly help communicate the product's relevance to prospective institutions."
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Current marketing positioning.",
+        "Customer acquisition channels.",
+        "Marketing goals and priorities.",
+        "Website conversion performance."
+      ],
+      "email_subject": "Marketing strategy for Quillstack",
+      "email_body": "Hi {{first_name}},\n\nQuillstack's writing-feedback software for community colleges gives it a clear audience to speak to. There may be an opportunity to make the product's value and relevance to that audience more prominent in its marketing.\n\nNorthline Studio helps early-stage startups with marketing strategy. I'd be interested in discussing whether a more focused approach to positioning and messaging could support Quillstack's goals.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0008",
+      "company_summary": "Parcelwise helps small online retailers compare shipping rates and print labels. It is a Toronto-based SaaS company with 64 employees and Series A funding.",
+      "qualification_score": 95,
+      "qualification_rationale": "Strong ICP fit: SaaS industry, Toronto location, 64 employees within the target range, Series A funding, and a VP of Marketing contact matching the target decision-maker titles.",
+      "potential_opportunity": "Parcelwise may benefit from a marketing strategy that clearly communicates the practical value of comparing shipping rates and printing labels for small online retailers.",
+      "recommended_service": "Marketing Strategy",
+      "outreach_angle": "Discuss how Parcelwise could communicate its shipping comparison and label-printing capabilities more clearly to small online retailers.",
+      "verified_facts": [
+        "Parcelwise helps small online retailers compare shipping rates and print labels.",
+        "Its industry is SaaS.",
+        "Its headquarters are in Toronto, ON, Canada.",
+        "It has 64 employees.",
+        "Its funding stage is Series A.",
+        "The contact title is VP of Marketing."
+      ],
+      "inferred_points": [
+        "Small online retailers may respond to messaging focused on practical shipping workflows.",
+        "A more focused marketing strategy could possibly make the product's core value easier to understand."
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Existing marketing strategy.",
+        "Current positioning and messaging.",
+        "Primary customer acquisition channels.",
+        "Marketing performance metrics."
+      ],
+      "email_subject": "Marketing positioning for Parcelwise",
+      "email_body": "Hi {{first_name}},\n\nParcelwise helps small online retailers compare shipping rates and print labels. That practical focus could offer a useful foundation for marketing messaging built around the day-to-day needs of smaller retailers.\n\nNorthline Studio works with early-stage startups on marketing strategy. There may be an opportunity to sharpen how Parcelwise communicates its value to this audience.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0009",
+      "company_summary": "Tandem Pantry sells meal-kit subscriptions built around shared cooking for couples. It is a New York-based consumer company with 12 employees and Seed funding.",
+      "qualification_score": 95,
+      "qualification_rationale": "Strong ICP fit: Consumer industry, New York location, 12 employees within the target range, Seed funding, and a CEO contact matching the target decision-maker titles.",
+      "potential_opportunity": "Tandem Pantry may benefit from content marketing that communicates its shared-cooking concept and gives prospective subscribers useful reasons to explore its meal kits.",
+      "recommended_service": "Content Marketing",
+      "outreach_angle": "Explore content ideas centered on shared cooking for couples and the experience behind Tandem Pantry's meal-kit subscriptions.",
+      "verified_facts": [
+        "Tandem Pantry sells meal-kit subscriptions.",
+        "Its meal kits are built around shared cooking for couples.",
+        "Its industry is Consumer.",
+        "Its headquarters are in New York, NY.",
+        "It has 12 employees.",
+        "Its funding stage is Seed.",
+        "The contact title is CEO."
+      ],
+      "inferred_points": [
+        "The shared-cooking concept may provide a distinct theme for useful and engaging content.",
+        "Content marketing could possibly help prospective subscribers understand the product experience."
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Existing content strategy.",
+        "Current content channels.",
+        "Subscriber acquisition priorities.",
+        "Content performance metrics."
+      ],
+      "email_subject": "Content ideas for Tandem Pantry",
+      "email_body": "Hi {{first_name}},\n\nTandem Pantry's meal kits are built around shared cooking for couples. That gives the brand a specific idea to build content around, beyond simply describing what's included in a meal kit.\n\nNorthline Studio helps early-stage startups with content marketing. There may be an opportunity to develop useful content that brings the shared-cooking concept to life and helps prospective subscribers understand the experience.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0012",
+      "company_summary": "Coralbyte provides appointment reminder software for independent dental clinics. It is a San Francisco-based Health Tech company with 35 employees and Seed funding.",
+      "qualification_score": 95,
+      "qualification_rationale": "Strong ICP fit: Health Tech industry, San Francisco location, 35 employees within the target range, Seed funding, and a CTO contact matching the target decision-maker titles.",
+      "potential_opportunity": "Coralbyte may benefit from web development improvements that make its software and its relevance to independent dental clinics easier to understand online.",
+      "recommended_service": "Web Development",
+      "outreach_angle": "Explore whether Coralbyte's website could communicate its appointment reminder software more clearly to independent dental clinics.",
+      "verified_facts": [
+        "Coralbyte provides appointment reminder software for independent dental clinics.",
+        "Its industry is Health Tech.",
+        "Its headquarters are in San Francisco, CA.",
+        "It has 35 employees.",
+        "Its funding stage is Seed.",
+        "The contact title is CTO."
+      ],
+      "inferred_points": [
+        "A website tailored to independent dental clinics may help communicate product relevance.",
+        "Web development could possibly improve how prospective customers understand the software."
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Current website structure and functionality.",
+        "Website development priorities.",
+        "Existing product presentation.",
+        "Technical requirements and integration needs."
+      ],
+      "email_subject": "Website opportunities for Coralbyte",
+      "email_body": "Hi {{first_name}},\n\nCoralbyte provides appointment reminder software for independent dental clinics. A clear website experience could help this specific audience quickly understand what the software does and how it fits their needs.\n\nNorthline Studio supports early-stage startups with web development. There may be an opportunity to improve how Coralbyte presents its product online and supports prospective customers through the website.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0013",
+      "company_summary": "Ledgerly automates bookkeeping categorization for freelancers. It is a remote fintech company with 22 employees and Pre-Seed funding.",
+      "qualification_score": 95,
+      "qualification_rationale": "Strong ICP fit: Fintech industry, Remote location, 22 employees within the target range, Pre-Seed funding, and a Co-Founder contact matching the target decision-maker titles.",
+      "potential_opportunity": "Ledgerly may benefit from web development that makes its bookkeeping categorization product easier for freelancers to understand and explore.",
+      "recommended_service": "Web Development",
+      "outreach_angle": "Discuss how Ledgerly's website could clearly explain automated bookkeeping categorization to freelancers.",
+      "verified_facts": [
+        "Ledgerly automates bookkeeping categorization for freelancers.",
+        "Its industry is Fintech.",
+        "Its location is Remote, United States.",
+        "It has 22 employees.",
+        "Its funding stage is Pre-Seed.",
+        "The contact title is Co-Founder."
+      ],
+      "inferred_points": [
+        "Freelancers may benefit from straightforward explanations of bookkeeping automation.",
+        "Web development could possibly help present the product's functionality and value more clearly."
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Current website structure and functionality.",
+        "Product presentation and onboarding experience.",
+        "Technical development priorities.",
+        "Website conversion performance."
+      ],
+      "email_subject": "Web development for Ledgerly",
+      "email_body": "Hi {{first_name}},\n\nLedgerly automates bookkeeping categorization for freelancers. That's a clear product focus, and there may be an opportunity to make the value of that automation especially easy for freelancers to understand through the website.\n\nNorthline Studio helps early-stage startups with web development. I'd be interested in exploring whether improvements to Ledgerly's web experience could support how prospective users discover and understand the product.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0015",
+      "company_summary": "Sprout & Sill sells houseplants and planters online and provides care guides. It is a Brooklyn-based e-commerce company with 9 employees and Seed funding.",
+      "qualification_score": 95,
+      "qualification_rationale": "Strong ICP fit: E-commerce industry, Brooklyn/New York location, 9 employees within the target range, Seed funding, and a Founder contact matching the target decision-maker criteria.",
+      "potential_opportunity": "Sprout & Sill may benefit from conversion optimization that connects its product browsing experience with the plant-care information it provides.",
+      "recommended_service": "Conversion Optimization",
+      "outreach_angle": "Explore how the online shopping experience could make better use of Sprout & Sill's existing plant-care guides.",
+      "verified_facts": [
+        "Sprout & Sill sells houseplants and planters online.",
+        "It provides care guides.",
+        "Its industry is E-commerce.",
+        "Its headquarters are in Brooklyn, New York.",
+        "It has 9 employees.",
+        "Its funding stage is Seed.",
+        "The contact title is Founder."
+      ],
+      "inferred_points": [
+        "Care guides may help shoppers make more informed product decisions.",
+        "Connecting educational content with product discovery could possibly improve the shopping experience.",
+        "Conversion optimization may help identify opportunities in the path from browsing to purchasing."
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Current website conversion rate.",
+        "Product-page performance.",
+        "Shopping funnel data.",
+        "How care guides are currently integrated into the shopping experience."
+      ],
+      "email_subject": "The shopping experience at Sprout & Sill",
+      "email_body": "Hi {{first_name}},\n\nSprout & Sill combines online houseplant and planter sales with care guides. There may be an opportunity to connect that helpful information more closely with product discovery, giving shoppers a clearer path from learning about plants to choosing what to buy.\n\nNorthline Studio works with early-stage startups on conversion optimization. I'd be interested in exploring whether there are useful improvements to the shopping experience.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0018",
+      "company_summary": "Gridnote is a shared spreadsheet-style planner for construction project teams. It is an Austin-based SaaS company with 55 employees and Series A funding.",
+      "qualification_score": 95,
+      "qualification_rationale": "Strong ICP fit: SaaS industry, Austin location, 55 employees within the target range, Series A funding, and a COO contact matching the target decision-maker titles.",
+      "potential_opportunity": "Gridnote may benefit from a marketing strategy that clearly explains its shared spreadsheet-style planning experience to construction project teams.",
+      "recommended_service": "Marketing Strategy",
+      "outreach_angle": "Explore positioning that connects Gridnote's familiar spreadsheet-style planning format with the needs of construction project teams.",
+      "verified_facts": [
+        "Gridnote is a shared spreadsheet-style planner for construction project teams.",
+        "Its industry is SaaS.",
+        "Its headquarters are in Austin, TX.",
+        "It has 55 employees.",
+        "Its funding stage is Series A.",
+        "The contact title is COO."
+      ],
+      "inferred_points": [
+        "Its spreadsheet-style format may provide a useful basis for product positioning.",
+        "A focused marketing strategy could possibly help communicate the product's relevance to construction project teams."
+      ],
+      "confidence": "high",
+      "missing_information": [
+        "Current marketing strategy.",
+        "Existing positioning and messaging.",
+        "Primary acquisition channels.",
+        "Marketing objectives and performance metrics."
+      ],
+      "email_subject": "Positioning Gridnote for its audience",
+      "email_body": "Hi {{first_name}},\n\nGridnote's shared spreadsheet-style planner is built for construction project teams. That combination of a familiar format and a specific audience could provide a useful foundation for clear, focused marketing positioning.\n\nNorthline Studio helps early-stage startups with marketing strategy. There may be an opportunity to sharpen how Gridnote communicates its product and its relevance to construction teams.\n\n{{cta}}"
+    },
+    {
+      "prospect_id": "P-0025",
+      "company_summary": "Northbeam Payments is listed as a New York-based Fintech company with 48 employees and Series A funding. Its company description is not available.",
+      "qualification_score": 55,
+      "qualification_rationale": "Partial ICP fit: Fintech industry, New York location, 48 employees within the target range, Series A funding, and a CEO contact matching the decision-maker criteria. However, the missing company description makes it difficult to assess its actual product, business model, and suitability for Northline Studio's services.",
+      "potential_opportunity": "Northbeam Payments may have opportunities for web development, but its product, website requirements, and current digital experience need to be understood first.",
+      "recommended_service": "Web Development",
+      "outreach_angle": "Use an exploratory conversation to understand what Northbeam Payments offers and whether its website or web development needs align with Northline Studio's services.",
+      "verified_facts": [
+        "The company name is Northbeam Payments.",
+        "Its industry is Fintech.",
+        "Its headquarters are in New York, NY.",
+        "It has 48 employees.",
+        "Its funding stage is Series A.",
+        "The contact title is CEO.",
+        "The company description is null."
+      ],
+      "inferred_points": [
+        "The company name may suggest a payments-related business, but this is not verified by the supplied description.",
+        "Web development could potentially be relevant, although actual requirements are unknown.",
+        "An exploratory conversation may be more appropriate than proposing a specific website improvement."
+      ],
+      "confidence": "low",
+      "missing_information": [
+        "Company description and product offering.",
+        "Business model and target audience.",
+        "Current website functionality.",
+        "Web development priorities.",
+        "Current marketing and digital strategy."
+      ],
+      "email_subject": "An introduction from Northline Studio",
+      "email_body": "Hi {{first_name}},\n\nI'm reaching out from Northline Studio. We work with early-stage startups on web development, marketing strategy, content marketing, and conversion optimization.\n\nI'd be interested in learning more about Northbeam Payments, what the team is building, and whether there might be an opportunity to support any of its web development priorities.\n\n{{cta}}"
+    }
+  ]
+}

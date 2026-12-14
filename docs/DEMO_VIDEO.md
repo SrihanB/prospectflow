@@ -23,7 +23,7 @@ Target length **3–4 minutes**. Hiring managers skim, so open with the problem 
 | 2:25–2:50 | **5. Generate Outreach**, **6. Preview Outreach** on 2–3 rows | "Reliable AI drafts are used; flagged ones automatically fall back to my template. It also works with no AI at all." Show the *Verified facts* vs *AI inferences* section. |
 | 2:50–3:15 | Select rows › **7. Approve** · try setting a Disqualified row to *Approved* in the dropdown → reverted toast | "Every status change goes through a state machine, including the dropdown." |
 | 3:15–3:40 | **8. Create Gmail Drafts** (dry-run report). Optional: live mode → confirmation → Gmail Drafts tab | "Dry run by default shows exactly what would be drafted. In live mode it asks for confirmation, creates drafts only for the exact copy I approved, and if a Gmail call's outcome is unknown it holds the row rather than risk a duplicate." |
-| 3:40–4:00 | *Dashboard*, then *Run History*, then terminal `npm test` (optional) | "The dashboard labels synthetic data. Run History has real timings. The core logic has 109 automated tests that run in CI." |
+| 3:40–4:00 | *Dashboard*, then *Run History*, then terminal `npm test` (optional) | "The dashboard labels synthetic data. Run History has real timings. The core logic has 110 automated tests that run in CI." |
 
 ## After recording
 
@@ -45,6 +45,6 @@ Target length **3–4 minutes**. Hiring managers skim, so open with the problem 
 | 7 | Dry-run report | Plan table + one draft body |
 | 8 | Config | ICP and Safety sections |
 | 9 | Run History / Logs | Measured durations and structured log lines |
-| 10 | Terminal or GitHub Actions | `109 passed, 0 failed` |
+| 10 | Terminal or GitHub Actions | `110 passed, 0 failed` |
 
 Save them to `docs/images/` and reference them from the README (e.g. `![Dashboard](docs/images/dashboard.png)`).

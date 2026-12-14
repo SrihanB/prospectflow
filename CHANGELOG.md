@@ -1,5 +1,10 @@
 # Changelog
 
+## Real AI round trip (2026-12-14)
+- Ran the AI step with a real model: the prompt for the 10-prospect demo batch was pasted into ChatGPT (free, logged-out) and its reply imported unedited in the Google Sheet. Result: 10 accepted, 0 rejected, 1 flagged (Northbeam Payments, no description: `LOW_CONFIDENCE`, `SCORE_DIVERGENCE`).
+- Saved the reply as `samples/chatgpt-response-example.json` and added a regression test that replays it and checks the template fallback for the flagged record (110 tests).
+- README: *Tested with ChatGPT* section and screenshot (`docs/images/ai-import-chatgpt.png`).
+
 ## Documentation (2026-12-14)
 - Added screenshots from the real Google Sheets run (`docs/images/`) and a *Verified in Google Apps Script* section to the README.
 - Added a regression test for the dashboard fixes (109 tests).

@@ -184,6 +184,27 @@ test('AI: batch prompt marks prospects, records the batch and contains no PII', 
   assert.strictEqual(ctx.run(`generateAiBatch_(${ss()})`).count, 1, 'next batch picks up the remaining Qualified prospect');
 });
 
+test('AI import: real ChatGPT reply (samples/chatgpt-response-example.json) imports cleanly; only P-0025 flagged', () => {
+  const ctx = fresh();
+  ctx.run(`loadDemoData_(${ss()}); importProspects_(${ss()}); qualifyProspects_(${ss()}); generateAiBatch_(${ss()});`);
+  const reply = require('../samples/chatgpt-response-example.json');
+  // Same deterministic prospect IDs as the live run; only the batch ID (timestamp-based) differs.
+  reply.batch_id = ctx.run(`latestPendingBatch_(${ss()}).batchId`);
+  const res = ctx.run(`importAiResults_(${ss()}, ${JSON.stringify(JSON.stringify(reply))})`);
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.accepted, 10);
+  assert.strictEqual(res.rejected, 0);
+  assert.strictEqual(res.flagged, 1);
+  const flagged = res.outcomes.filter(o => o.reasons && o.reasons.length);
+  assert.strictEqual(flagged.map(o => o.prospectId).join(','), 'P-0025');
+  assert.ok(flagged[0].reasons.some(r => r.startsWith('LOW_CONFIDENCE')));
+  assert.strictEqual(ctx.run(`latestPendingBatch_(${ss()})`), null, 'batch complete');
+  ctx.run(`generateOutreach_(${ss()})`);
+  const northbeam = byCompany(ctx, 'Northbeam Payments');
+  assert.strictEqual(northbeam.outreachMode, ctx.run('OUTREACH_MODE.TEMPLATE'), 'flagged AI draft falls back to the template');
+  assert.strictEqual(byCompany(ctx, 'BrightLoop Analytics').outreachMode, ctx.run('OUTREACH_MODE.AI'));
+});
+
 test('AI import: malformed rejected without changes; valid accepted; repeat skipped; batch partial then complete', () => {
   const ctx = fresh();
   ctx.run(`loadDemoData_(${ss()}); importProspects_(${ss()}); qualifyProspects_(${ss()}); generateAiBatch_(${ss()});`);
