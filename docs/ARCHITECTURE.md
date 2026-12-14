@@ -18,6 +18,34 @@ Infrastructure    Table (sheet repository), Runs/Log, ConfigService, Utils, Cons
 
 Each orchestrator is the same function the menu calls *and* the integration tests call. The UI layer only adds confirmation dialogs and messages.
 
+## Modules
+
+| Module | Responsibility |
+|---|---|
+| `Constants.gs` | Sheet names, table schemas, statuses: the single source of truth |
+| `Utils.gs` / `Config.gs` | Normalization helpers; typed, validated configuration from the Config sheet |
+| `Table.gs` / `Log.gs` | Header-based sheet repository with batched dirty-row writes; structured run logging and document lock |
+| `ProspectSource.gs` / `Ingestion.gs` | Source adapter interface; import, validation, de-duplication, ID assignment |
+| `Qualification.gs` / `StatusMachine.gs` | ICP scoring and decisions; explicit pipeline state machine |
+| `AiEnrichment.gs` | Prompt builder, tolerant JSON parser, schema validation, unsupported-claim detection, reconciliation |
+| `Outreach.gs` / `GmailDrafts.gs` | Template/AI email composition and linting; draft planning, MIME building, Gmail gateway |
+| `Pipeline.gs` / `Dashboard.gs` | Manual status actions, follow-ups, `onEdit` guard; KPIs and native charts |
+| `Workspace.gs` / `Menu.gs` / `*.html` | Idempotent workspace setup; menu, dialogs (UI only) |
+| `DemoData.gs` / `Tests.gs` | Synthetic dataset and full demo; in-sheet test suite |
+
+## Design decisions
+
+- **Least-privilege permissions.** `GmailApp.createDraft` requires full mailbox access (`https://mail.google.com/`). ProspectFlow uses the built-in *Gmail advanced service* with `gmail.compose` and pins exactly three scopes in the manifest: this spreadsheet only, compose, and UI. Google describes `gmail.compose` as "manage drafts and send emails": it doesn't grant inbox reading, but it *does* allow reading, changing and deleting drafts and sending. ProspectFlow's only Gmail call is `drafts.create` (a test scans the source for send/other calls), but the scope itself doesn't enforce "drafts only". (Trade-off: replies can't be detected automatically, so they are recorded by the user.)
+- **Human-in-the-loop AI without API costs.** The AI step is an adapter (`ManualCopyPasteProvider`). The dedicated contact fields (name, email) are never put in the prompt; email addresses, phone numbers and the prospect's contact name are redacted from free-text fields, and the prompt is shown for review before you paste it. Other personal details in free text can't be detected automatically. The model writes `{{first_name}}`, which is filled in locally.
+- **Trust but verify AI output.** Responses go through tolerant extraction (code fences, prose), strict schema validation, batch/ID matching, and a heuristic hallucination guard that flags figures, funding talk, congratulations and "recent X" claims that do not appear in the supplied data. In `auto` mode a flagged AI draft falls back to the template.
+- **Explicit state machine with an approval record.** One transition table governs code, menu actions and the Status dropdown (an `onEdit` guard reverts illegal single-cell moves). Approving stores a fingerprint of the recipient, subject and body. Drafts are only created when it matches the *current* values and the current copy passes the blocking checks, so a status pasted in bulk, or an email edited after approval, never produces a draft.
+- **Idempotency, and honesty about where it ends.** Raw rows are marked once processed; duplicates are detected against the whole pipeline; AI results for already-enriched prospects are skipped; hand-edited emails are never overwritten. Gmail and Sheets can't be updated in one transaction, so before each Gmail call an `UNCERTAIN:` marker is written and flushed to the row. If the call errors, the response is lost or the execution dies, the row is **held for manual reconciliation** (check Gmail Drafts) instead of being retried. ProspectFlow never creates a second draft for the same stage on its own.
+- **Confirmation bound to the plan.** Live runs carry a fingerprint of the exact plan the user confirmed. If any recipient, email, stage or count changes before the run takes the lock, nothing is created.
+- **Fail closed.** Safety switches must be explicitly TRUE/FALSE (a blank or misspelled `DRY_RUN` stops every action), and live drafts require a valid *Data Origin*.
+- **Apps Script limits.** One bulk read per table, writes of only the changed cells, a document lock (with a flush before release) against concurrent runs, a time budget that stops cleanly before the 6-minute limit, and capped draft batches.
+- **Configuration over code.** ICP, weights, thresholds, services, sender identity, tone, banned phrases and follow-up intervals live on the *Config* sheet and are validated before any run.
+- **Safe spreadsheet writes.** Only application cells that changed are written, so user formulas, extra columns and other cells edited during a run are preserved. Text that starts with `=`, `+`, `-` or `@` is written as plain text, so AI output or imported data can't inject spreadsheet formulas.
+
 ## Workflow
 
 ```mermaid

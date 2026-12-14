@@ -82,3 +82,5 @@ Then in `generateAiBatch_`, when `request.mode === 'sync'`, call `importAiResult
 - Only changed cells are written; a user editing the very same cell during a run can still lose that edit.
 - Free-text redaction covers email addresses, phone numbers and the prospect's contact name only.
 - Gmail API and Apps Script quotas apply. Defaults (25 drafts/run, 270 s budget) stay well inside them.
+- Dry run makes no Gmail calls, but it writes previews (recipient, subject, body excerpt) to *Logs* and *Run History*.
+- Google Sheets may convert values such as `11-50` into dates when pasted. Format the column as plain text first. ProspectFlow flags these.

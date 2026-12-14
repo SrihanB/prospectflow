@@ -1,5 +1,8 @@
 # Changelog
 
+## Documentation (2026-12-14, later)
+- Shortened the README for skimming (about 3,100 → 770 words). Detail moved, not removed: results, timings and screenshots to `docs/RESULTS.md`; design decisions and the module table to `docs/ARCHITECTURE.md`; remaining limitations to `docs/ROADMAP.md`.
+
 ## Real AI round trip (2026-12-14)
 - Ran the AI step with a real model: the prompt for the 10-prospect demo batch was pasted into ChatGPT (free, logged-out) and its reply imported unedited in the Google Sheet. Result: 10 accepted, 0 rejected, 1 flagged (Northbeam Payments, no description: `LOW_CONFIDENCE`, `SCORE_DIVERGENCE`).
 - Saved the reply as `samples/chatgpt-response-example.json` and added a regression test that replays it and checks the template fallback for the flagged record (110 tests).
